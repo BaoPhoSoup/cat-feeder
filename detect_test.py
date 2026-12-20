@@ -1,6 +1,8 @@
 import logging
+import sys
 import threading
 import time
+from pathlib import Path
 
 import cv2
 from flask import Flask, Response
@@ -12,6 +14,9 @@ cam.configure(cam.create_video_configuration(main={"size": (4608 , 2592), "forma
 cam.start()
 model = YOLO("yolo26s.pt")  # "s" finds small / far-away cats that "n" misses
 IMGSZ = 640  # 320 shrinks the picture too much: a cat across the room becomes a few pixels
+SAVE_TO = Path.home() / "Pictures" / "cat_data" / "photos"  # one folder per day
+CAT = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. "cat_miso": only that cat is in the room
+SAVE_EVERY = 1 if CAT else 5  # seconds between saved photos
 app = Flask(__name__)
 logging.getLogger("werkzeug").setLevel(logging.WARNING)  # hide the line printed for every frame request
 
@@ -39,9 +44,20 @@ def camera_loop():
             time.sleep(1)
 
 
+def save_photo(r):
+    """Save the clean photo (no boxes, so other models can be tested on it).
+    With a cat name: into <day>/<cat name>/. Without: into <day>/cat/ or <day>/no_cat/."""
+    folder = SAVE_TO / time.strftime("%Y-%m-%d") / (CAT or ("cat" if len(r.boxes) else "no_cat"))
+    folder.mkdir(parents=True, exist_ok=True)
+    photo = folder / time.strftime("%m%d_%H%M%S.jpg")
+    if not cv2.imwrite(str(photo), cv2.resize(r.orig_img, (2304, 1296))):
+        raise OSError(f"could not save {photo}")
+
+
 def detect_loop():
     """Runs YOLO as fast as the Pi allows (about 1-2 times a second) on the newest frame."""
     global boxes
+    last_save = 0
     while True:
         if raw is None:
             time.sleep(0.1)
@@ -51,6 +67,11 @@ def detect_loop():
             boxes = [(*map(int, b), float(c)) for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist())]
             stats["cats"] = len(boxes)
             stats["detects"] += 1
+            if CAT and not boxes:
+                continue  # labelled session: only keep photos where a cat was seen
+            if time.time() - last_save >= SAVE_EVERY:
+                last_save = time.time()
+                save_photo(r)
         except Exception as e:
             print(f"[detect] ERROR: {e!r}", flush=True)
             time.sleep(1)
@@ -116,5 +137,6 @@ def frame():
 threading.Thread(target=camera_loop, daemon=True).start()
 threading.Thread(target=detect_loop, daemon=True).start()
 threading.Thread(target=status_loop, daemon=True).start()
+print(f"Saving {CAT} photos every {SAVE_EVERY}s" if CAT else "Saving cat / no_cat photos every 5s", flush=True)
 print("Open http://192.168.1.198:8000 in your browser", flush=True)
 app.run(host="0.0.0.0", port=8000, threaded=True)

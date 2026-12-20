@@ -1,0 +1,15 @@
+# Python / uv
+__pycache__/
+.venv/
+
+# Model files (big, re-downloaded by ultralytics)
+*.pt
+*.ncnn/
+
+# Photos and data (live in ~/Pictures/cat_data, but just in case)
+*.jpg
+*.png
+cat_data/
+
+# Backups
+*.bak
