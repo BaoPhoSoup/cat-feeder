@@ -10,9 +10,13 @@ from picamera2 import Picamera2
 from ultralytics import YOLO
 
 cam = Picamera2()
-cam.configure(cam.create_video_configuration(main={"size": (4608 , 2592), "format": "RGB888"}))
+cam.configure(cam.create_video_configuration(main={"size": (2304 , 1296), "format": "RGB888"}))
 cam.start()
 model = YOLO("yolo26s.pt")  # "s" finds small / far-away cats that "n" misses
+WHO = Path(__file__).parent / "runs/classify/runs/belly_vs_miso/weights/best.pt"  # Belly vs Miso model from train_cats.py
+who = YOLO(str(WHO)) if WHO.exists() else None
+SURE = 0.8  # below this the label says "cat?" instead of a name
+MIN_SIDE = 120  # px: smaller cats are too far away to name (same as crop_cats.py)
 IMGSZ = 640  # 320 shrinks the picture too much: a cat across the room becomes a few pixels
 SAVE_TO = Path.home() / "Pictures" / "cat_data" / "photos"  # one folder per day
 CAT = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. "cat_miso": only that cat is in the room
@@ -22,7 +26,7 @@ logging.getLogger("werkzeug").setLevel(logging.WARNING)  # hide the line printed
 
 latest = None  # newest JPEG, shared by every viewer
 raw = None  # newest camera image, before boxes are drawn, for the detector
-boxes = []  # newest cat boxes: (x1, y1, x2, y2, confidence)
+boxes = []  # newest cat boxes: (x1, y1, x2, y2, label)
 stats = {"frames": 0, "cats": 0, "served": 0, "detects": 0}
 
 
@@ -33,10 +37,10 @@ def camera_loop():
         try:
             img = cam.capture_array()
             raw = img.copy()
-            for x1, y1, x2, y2, conf in boxes:
-                cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 3)
-                cv2.putText(img, f"cat {conf:.0%}", (x1, max(y1 - 8, 20)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+            for x1, y1, x2, y2, label in boxes:
+                color = (0, 255, 255) if label.startswith("cat") else (0, 255, 0)  # yellow = not sure who
+                cv2.rectangle(img, (x1, y1), (x2, y2), color, 3)
+                cv2.putText(img, label, (x1, max(y1 - 8, 25)), cv2.FONT_HERSHEY_SIMPLEX, 1.3, color, 3)
             latest = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes()
             stats["frames"] += 1
         except Exception as e:  # print the problem instead of silently stopping the camera
@@ -50,8 +54,20 @@ def save_photo(r):
     folder = SAVE_TO / time.strftime("%Y-%m-%d") / (CAT or ("cat" if len(r.boxes) else "no_cat"))
     folder.mkdir(parents=True, exist_ok=True)
     photo = folder / time.strftime("%m%d_%H%M%S.jpg")
-    if not cv2.imwrite(str(photo), cv2.resize(r.orig_img, (2304, 1296))):
+    if not cv2.imwrite(str(photo), r.orig_img):
         raise OSError(f"could not save {photo}")
+
+
+def name_cat(img, x1, y1, x2, y2, conf):
+    """Label for one cat box: "Miso 93%" when the Belly vs Miso model is sure, else "cat 87%" / "cat?"."""
+    if who is None or min(x2 - x1, y2 - y1) < MIN_SIDE:
+        return f"cat {conf:.0%}"
+    px, py = (x2 - x1) // 10, (y2 - y1) // 10  # same 10% padding as crop_cats.py
+    crop = img[max(y1 - py, 0):y2 + py, max(x1 - px, 0):x2 + px]
+    p = who(crop, imgsz=224, verbose=False)[0].probs
+    if p.top1conf < SURE:
+        return f"cat? {p.top1conf:.0%}"
+    return f"{who.names[p.top1].removeprefix('cat_').title()} {p.top1conf:.0%}"
 
 
 def detect_loop():
@@ -64,7 +80,8 @@ def detect_loop():
             continue
         try:
             r = model(raw, classes=[15], imgsz=IMGSZ, conf=0.2, verbose=False)[0]  # 15 = cat
-            boxes = [(*map(int, b), float(c)) for b, c in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist())]
+            boxes = [(*b, name_cat(r.orig_img, *b, c))
+                     for b, c in zip(r.boxes.xyxy.int().tolist(), r.boxes.conf.tolist())]
             stats["cats"] = len(boxes)
             stats["detects"] += 1
             if CAT and not boxes:

@@ -13,3 +13,6 @@ cat_data/
 
 # Backups
 *.bak
+
+# Training runs (models + logs)
+runs/
