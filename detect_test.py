@@ -17,7 +17,7 @@ WHO = Path(__file__).parent / "runs/classify/runs/belly_vs_miso/weights/best.pt"
 who = YOLO(str(WHO)) if WHO.exists() else None
 SURE = 0.8  # below this the label says "cat?" instead of a name
 MIN_SIDE = 120  # px: smaller cats are too far away to name (same as crop_cats.py)
-IMGSZ = 640  # 320 shrinks the picture too much: a cat across the room becomes a few pixels
+IMGSZ = 960  # bigger = far-away cats stay big enough to find, but ~2x slower than 640. Lower again after training on our own photos
 SAVE_TO = Path.home() / "Pictures" / "cat_data" / "photos"  # one folder per day
 CAT = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. "cat_miso": only that cat is in the room
 SAVE_EVERY = 1 if CAT else 5  # seconds between saved photos
@@ -79,7 +79,7 @@ def detect_loop():
             time.sleep(0.1)
             continue
         try:
-            r = model(raw, classes=[15], imgsz=IMGSZ, conf=0.2, verbose=False)[0]  # 15 = cat
+            r = model(raw, classes=[15], imgsz=IMGSZ, conf=0.05, verbose=False)[0]  # 15 = cat
             boxes = [(*b, name_cat(r.orig_img, *b, c))
                      for b, c in zip(r.boxes.xyxy.int().tolist(), r.boxes.conf.tolist())]
             stats["cats"] = len(boxes)
