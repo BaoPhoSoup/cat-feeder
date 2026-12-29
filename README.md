@@ -7,6 +7,17 @@ The feeder itself isn't built yet. This is the part that sees the cats.
 2. A **server** picks the best photos, labels them, and trains the models.
 3. A better model goes back to the Pi.
 
+What the camera sees becomes an **event**, like "Miso sat down". The camera only says what happened. Everything else listens, and never asks the
+models:
+
+```
+            on the Pi, works without Wi-Fi                  |            on the server
+camera -> models -> event maker -+-> pretend feeder         |
+                                 +-> file on the Pi         |
+                                 +-> sender ----------------+-> broker -> database -+-> Grafana
+                                                            |                       +-> phone messages
+```
+
 ## Where things are
 
 ```
@@ -15,10 +26,12 @@ edge/                                    runs on the Raspberry Pi
   helpers/
     check_moving_cat.py                  is a cat moving right now? Then 3 frames a second are saved
     find_events.py                       turns looks into events, like "Miso sat down"
+    send_events.py                       every event goes from here to the feeder, the file and the server
+    pretend_feeder.py                    would this cat get food now? There is no motor yet
     queue_frames.py                      frames wait in memory while the SD card is busy
   models/
     cat_detector_model.py                is there a cat, and where?
-    name_classifier_model.py             Belly or Miso? Only asked about a cat that sits
+    name_classifier_model.py             Belly or Miso? Only asked about a cat that sits or lies down
     sitting_classifier_model.py          sitting, lying down or moving?
   sync/                                  sends frames to the server, frees space, backs up the labels
 
@@ -51,7 +64,10 @@ server/                                  runs on the server. One folder per step
     validate_sitting_classifier.py
     validate_name_classifier.py
     validate_events.py                   plays a recording: which events come out?
-  grafana/                               numbers for the graphs
+  events/                                what the camera saw
+    save_events.py                       from the broker into the database
+    send_messages.py                     messages to the owner's phone: camera off, or a cat not seen for a day
+  grafana/                               numbers for the graphs. cats_dashboard.json is the page about the cats
 
 versions.toml                            which version of each model is in use. Change it here only
 docs/                                    finished reports

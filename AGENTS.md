@@ -40,6 +40,8 @@ Before you stop working, update "Right now" in `IMPROVEMENTS.md`.
 | Labels and photos each detector learned from | `/data/cat_versions` on the server. A private Git folder with one tag per version. Its README explains it |
 | Labels each sitting and name model learned from | `/data/cat_data/sit/label_versions` on the server |
 | All photos and current labels | `/data/cat_data` on the server |
+| What the camera saw: arrived, sat down, named, food | `~/Pictures/cat_data/events` on the Pi, and `/data/cat_data/events.db` on the server |
+| Logins for the broker | `~/cat_events/mqtt.json` on the Pi, `~/broker.env` on the server (also the phone channel). Never in Git |
 | Finished stories | `docs/` |
 | Home addresses, pages to open and daily commands | `SERVER.md` in the project folder on the Pi. Not in Git, because this repo is public |
 
@@ -71,8 +73,16 @@ The camera uses a 50% cutoff, so test every version with that one. Start the tes
 - **Server** (`ssh cat-server` from the Pi): only labels and trains. It runs this same repo, in `~/cat-feeder`.
 - **Update the server:** `git push cat-server:cat-feeder main:main` from the Pi, then restart the program that changed. Never edit files there by hand.
 
+## Events
+
+- The camera only says what happened (`edge/helpers/send_events.py`). Everything that reacts to a cat listens to that and never asks the models.
+- An event keeps its fields: `n` (its own number), `event`, `time`, `noticed`, `visit`, `cat`, `sure`, `box`. Add new ones, don't rename.
+- The name can come later than the sit. Look for `named` with the same `visit`.
+- Try things on the topic `cats/test` with another database (`CAT_DATA`, `BROKER_LOGIN` and `CAT_TOPIC`), never on `cats/events`.
+
 ## Ask the owner first
 
+- Real food, or a motor.
 - Stopping or restarting the camera.
 - Putting a new model on the Pi. It also has to beat the live one on photos that neither has trained on.
 - Changing a label the owner made. In the detector labels, `"by": "auto"` or `"by": "claude"` means the owner didn't make it.
