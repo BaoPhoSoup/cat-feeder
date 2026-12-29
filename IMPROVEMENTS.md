@@ -15,7 +15,17 @@ Updated 29 December 2026, 10:45 AM.
 
 - **Why:** version 4 misses 42 of 136 moving cats, mostly small ones half hidden at the bar chairs and dark ones on the sofa.
 - **Changes:** only the labels. About 500 hard frames got a label, and the moving cats were checked again. 5,915 training photos instead of 3,086.
-- **Pass mark:** a box within 1 second in 11 of 11 runs (version 4: 9), more than 94 of 136 moving cats, and wrong boxes in no more than 5 of 218 photos.
+- **Pass mark:** better than version 4 = worth using. The owner's goals = finished.
+
+  | | Version 4 | Goal |
+  |---|---|---|
+  | Runs with a box within 1 second | 9 of 11 | 11 of 11 |
+  | Moving cats found | 94 of 136 | 123 of 136 |
+  | Photos with a wrong box | 5 of 218 | 10 of 218 or fewer |
+  | Other cats found | 102 of 109 | 98 of 109 or more |
+  | One look on the Pi | 0.52 seconds | Faster than the version before |
+
+- **Known problem:** a few training labels are still boxes on just a tail, against our own rule. Nobody has counted them yet.
 - **Status:** labels saved as `detector-4.1-labels`. The training was stopped and starts again when the owner says so.
 
 ### sitting-4: does it know when a cat is sitting?
@@ -35,8 +45,9 @@ Updated 29 December 2026, 10:45 AM.
 
 ### server-from-git: does the server always run the code that is in Git?
 
-- **Why:** files are copied by hand now, so the server and this repo can drift apart.
-- **Changes:** the server gets its code from this repo instead of from copies.
+- **Why:** files are copied by hand now, so the server and this repo drift apart. `~/feeder` on the server is still a Git copy from
+  20 December with an old `detect_test.py`, and `server.sh train` trains on the test photos.
+- **Changes:** the server gets its code from this repo instead of from copies. `server.sh train` gets fixed or removed.
 - **Pass mark:** one command updates the server, and `git status` there shows no changes.
 
 ## Later

@@ -20,7 +20,7 @@ One improvement at a time, from question to decision.
    the test. The owner says yes before you build it.
 3. **Branch.** Name it after the improvement, like `detector-4.1` or `sitting-4`. Use the same name for the label version and the training
    run, so a number in Grafana leads back to the exact code and labels.
-4. **Labels.** Finish and check them, then save that exact version (see "Where things are"). Never train on labels that aren't saved.
+4. **Labels.** Finish and check them, then save that exact version (see "Saving labels"). Never train on labels that aren't saved.
 5. **Train and test.** Compare with the version that is live now, on the same test photos.
 6. **Decide.** Show the result, the bad parts too. The owner decides: use it, change it or drop it. Write the result and the decision in
    `IMPROVEMENTS.md`, then merge.
@@ -42,11 +42,31 @@ Before you stop working, update "Right now" in `IMPROVEMENTS.md`.
 | Finished stories | `REPORT.md` and `blurry_cat_report.md` |
 | Home addresses, pages to open and daily commands | `SERVER.md` in the project folder on the Pi. Not in Git, because this repo is public |
 
+## Saving labels
+
+The server adds and changes labels all day, so never train from `/data/cat_data/boxes` directly.
+
+- **Detector:** make a frozen copy, like `/data/cat_data_v4_1`, and train from that. `~/feeder/train_v4_1.sh` on the server is the example.
+  When the training starts, save the copy with `save_version.py` in `/data/cat_versions` and tag it `detector-4.1-labels`. After the
+  training, the model and its scores get the tag `detector-4.1`.
+- **Sitting model:** `sit/train_pose.py` saves its labels in `label_versions` by itself. Set `VERSION` first.
+
+## Which test gives which number
+
+The camera uses a 50% cutoff, so test every version with that one.
+
+| Number | Program, on the server | Cutoff |
+|---|---|---|
+| Other cats (of 109) and photos with a wrong box (of 218) | `score_yolo.py`. The only one that writes to `scores.csv` | Add `--conf 0.5`, because it uses 0.4 by itself |
+| Moving cats (of 136) | `sit/score_moving.py` | 0.5 by itself |
+| Runs with a box within 1 second (of 11) | `sit/runs11.py` | 0.5 by itself |
+| Sitting, lying down, moving (28 December) | `sit/train_pose.py`, right after the training | None |
+
 ## The two computers
 
 - **Raspberry Pi:** runs the camera and all live models, from `~/Feeder Program` (this repo). It has to work without the server.
-- **Server** (`ssh cat-server` from the Pi): only labels and trains. `~/feeder` holds the files from the top folder of this repo, and
-  `~/sit` holds the files from `sit/`.
+- **Server** (`ssh cat-server` from the Pi): only labels and trains. `~/feeder` holds the label and training programs from the top
+  folder of this repo, and `~/sit` holds the files from `sit/`. The camera programs only run on the Pi. The copies in `~/feeder` are old.
 - **Code doesn't copy itself.** After a change, copy the file to the server and commit it here, so both stay the same.
 
 ## Ask the owner first
@@ -61,7 +81,8 @@ Before you stop working, update "Right now" in `IMPROVEMENTS.md`.
 ## Never
 
 - Delete photos on the server. It has the main copy.
-- Commit photos, keys, home addresses or label files. The repo is public.
+- Use `server.sh train` on the Pi. It trains on the test photos too, and on labels that aren't saved.
+- Commit photos, keys, home addresses or label files to this repo. It is public.
 - Train on the times in `/data/cat_data/tests/held_back.txt` or on recordings in `runs/`. They are only for testing.
 - Test on frames around a moving cat that `pick_frames.py` chose. Version 3 helped to pick them, so its score would look too good.
 - Fill in an answer on a label page for a cat without a label. It gets saved without anyone looking at it.
