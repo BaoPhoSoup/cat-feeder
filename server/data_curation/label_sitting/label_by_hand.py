@@ -10,15 +10,15 @@
     /lying?look      the doubtful ones from look.json. They start empty, so nothing is saved without a tap -> cat_data/sit/your_look.json
     /sitting?check   only the cats where you and Claude disagree
     /lying?doubt and /?doubt   only the ones that need you: Claude is unsure after a second look (cat_data/sit/doubt.json),
-                               or auto_labels.py couldn't decide on a new cat
+                               or label_with_model.py couldn't decide on a new cat
     /blurry   tap on every cat in the ball session photos -> cat_data/sit/your_blurry.json
 
-    /?more    names that help most: one tap names a whole visit of that cat (spread_names.py)
+    /?more    names that help most: one tap names a whole visit of that cat (label_same_spot.py)
 
-Qwen's suggestions are filled in already (qwen_pose.py). They only count as yours after you press Next.
-Answers become training folders, and new photos join by themselves: see cat_folders.py.
+Qwen's suggestions are filled in already (label_with_qwen.py). They only count as yours after you press Next.
+Answers become training folders, and new photos join by themselves: see label_queue.py.
 
-    ~/venv/bin/python sit_page.py     # http://<server>:8010
+    ~/venv/bin/python -m server.data_curation.label_sitting.label_by_hand     # http://<server>:8010
 """
 import json
 import subprocess
@@ -31,8 +31,7 @@ import cv2
 import numpy as np
 from flask import Flask, Response, abort, jsonify, request
 
-import cat_folders
-import qwen_pose
+from server.data_curation.label_sitting import label_queue, label_with_qwen
 
 DATA = Path("/data/cat_data")
 ANSWERS = DATA / "sit" / "your_answers.json"
@@ -46,7 +45,7 @@ MORE = DATA / "sit" / "ask_names.json"  # one picture per group of photos withou
 RECHECK = DATA / "sit" / "your_recheck.json"  # cat -> your answer with the new rule
 LOOK = DATA / "sit" / "your_look.json"  # the same for the doubtful ones in look.json
 AUTO = DATA / "sit" / "auto.json"  # new cats that were labeled without you, or "ask"
-everyone = cat_folders.cats()  # new cats only join at the end, so an open page keeps showing the right pictures
+everyone = label_queue.cats()  # new cats only join at the end, so an open page keeps showing the right pictures
 
 
 checked = set()
@@ -71,7 +70,7 @@ def sitting_page():
 
 @app.route("/sitting/list")
 def sitting_list():
-    a, qwen = answers(SITTING), answers(qwen_pose.SAID)
+    a, qwen = answers(SITTING), answers(label_with_qwen.SAID)
     cats = [{"id": c["id"], "pic": n, "time": c["time"][5:16], "a": a.get(c["id"]), "guess": qwen.get(c["id"])} for n, c in enumerate(everyone)]
     if "check" in request.args:  # only the cats where you and Claude disagree
         claude = {c["id"]: c.get("sit") for c in everyone}
@@ -88,7 +87,7 @@ def lying_page():
 @app.route("/lying/list")
 def lying_list():
     """Cats that aren't sitting, and where Qwen and Claude don't agree. With ?all also the rest, like the ones that are mostly out of view."""
-    a, qwen, claude = answers(SITTING), answers(qwen_pose.SAID), answers(DATA / "sit/claude_pose.json")
+    a, qwen, claude = answers(SITTING), answers(label_with_qwen.SAID), answers(DATA / "sit/claude_pose.json")
     cats = []
     if "look" in request.args:
         redo, by = answers(LOOK), {c["id"]: n for n, c in enumerate(everyone)}
@@ -103,7 +102,7 @@ def lying_list():
     asked.update(i for i, x in answers(AUTO).items() if x["pose"] == "ask" and i not in a and "doubt" in request.args)
     doubt = asked | set(answers(DATA / "sit/doubt.json").get("pose", []))
     for n, c in enumerate(everyone):
-        now = cat_folders.pose(c["id"], a, qwen, claude)
+        now = label_queue.pose_of(c["id"], a, qwen, claude)
         if "doubt" in request.args:  # sitting cats too, filled in with the label they have now
             if c["id"] in doubt:
                 cats.append({"id": c["id"], "pic": n, "a": now if now in ("yes", "lying", "crouching", "moving", "unsure") else None, "guess": claude.get(c["id"])})
@@ -144,12 +143,12 @@ def sitting_save():
 
 
 @app.route("/")
-def page():
+def name_page():
     return PAGE
 
 
 @app.route("/list")
-def listing():
+def name_list():
     a = answers()
     if "more" in request.args:
         cats = json.loads(MORE.read_text())
@@ -163,12 +162,12 @@ def listing():
 
 
 @app.route("/pic/<name>.jpg")
-def pic(name):
+def name_pic(name):
     return picture(next((c for c in [*everyone, *json.loads(MORE.read_text())] if c["id"] == name), None) or abort(404))
 
 
 @app.route("/frames/<name>.jpg")
-def frames(name):
+def nearby_frames(name):
     """The same cat a bit earlier and later, 3 pictures wide."""
     c = next((c for c in json.loads(MORE.read_text()) if c["id"] == name), None) or abort(404)
     tiles = []
@@ -239,7 +238,7 @@ def blurry_save():
 
 
 @app.route("/save", methods=["POST"])
-def save():
+def name_save():
     d = request.get_json()
     if d.get("id") not in {c["id"] for c in [*everyone, *json.loads(MORE.read_text())]} or d.get("a") not in ("belly", "miso", "not sitting", "unsure", None):
         return "unknown answer", 400
@@ -326,12 +325,12 @@ def folders_loop():
     global everyone
     while True:
         try:
-            if n := cat_folders.add_new():
-                everyone = cat_folders.cats()
+            if n := label_queue.add_new_cats():
+                everyone = label_queue.cats()
                 print(f"[new] {n} new cats on the sitting page", flush=True)
-            for program in ("spread_names.py", "auto_labels.py"):  # their own programs, so their memory is free again after
-                subprocess.run([sys.executable, str(Path(__file__).with_name(program))])
-            print("[folders]", {" ".join(k): v for k, v in sorted(cat_folders.build().items())}, flush=True)
+            for program in ("label_names.label_same_spot", "label_sitting.label_with_model"):  # their own programs, so their memory is free again after
+                subprocess.run([sys.executable, "-m", f"server.data_curation.{program}"])
+            print("[folders]", {" ".join(k): v for k, v in sorted(label_queue.build_folders().items())}, flush=True)
         except Exception as e:
             print(f"[folders] ERROR: {e!r}", flush=True)
         changed.wait(600)
@@ -341,5 +340,5 @@ def folders_loop():
 
 if __name__ == "__main__":
     threading.Thread(target=folders_loop, daemon=True).start()
-    threading.Thread(target=qwen_pose.loop, daemon=True).start()
+    threading.Thread(target=label_with_qwen.ask_loop, daemon=True).start()
     app.run("0.0.0.0", 8010, threaded=True)
