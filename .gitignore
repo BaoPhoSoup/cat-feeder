@@ -4,7 +4,7 @@ __pycache__/
 
 # Model files (big, re-downloaded by ultralytics)
 *.pt
-*.ncnn/
+*_ncnn_model/
 
 # Photos and data (live in ~/Pictures/cat_data, but just in case)
 *.jpg
@@ -16,3 +16,6 @@ cat_data/
 
 # Training runs (models + logs)
 runs/
+
+# Home network addresses, not for GitHub
+SERVER.md
