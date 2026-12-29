@@ -1,52 +1,31 @@
-"""Tests the name model: does it know Belly from Miso? Run it right after train/train_name_classifier.py.
+"""Tests the name model on 28 December, a day it never saw: does it know Belly from Miso? Run it right after train/train_name_classifier.py.
 
-Whole visits are split into 5 parts, and every cat is tested once, by a model that never saw its visit.
-So it tests the way of training. The model that is used learns from all the parts.
+Once per picture, and once per stay: the average of a stay with 3 pictures or more. Below 80% sure it gives no name, like on the camera.
 
-    ~/venv/bin/python -m server.validate.validate_name_classifier     # writes cat_data/sit/name_scores_v1.json, for the VERSION in train/train_name_classifier.py
+    ~/venv/bin/python -m server.validate.validate_name_classifier     # tests the VERSION in train/train_name_classifier.py, writes cat_data/sit/name_scores_v2.json
 """
 import collections
-import datetime as dt
 import json
-import random
 
 import torch
 
 from server.data_curation.label_sitting import label_queue as cf
 from server.train import train_name_classifier as names
 
-PARTS, VISIT = 5, 1800  # more than 30 minutes without a cat: a new visit
-
-
-def split_visits(cats):
-    """Visit -> part. Of 2000 random splits, the one that spreads Belly and Miso most evenly."""
-    last, visit = None, -1
-    for c in cats:
-        t = dt.datetime.fromisoformat(c["time"])
-        visit += last is None or (t - last).total_seconds() > VISIT
-        c["visit"], last = visit, t
-    total, n = collections.Counter(c["who"] for c in cats), collections.Counter((c["visit"], c["who"]) for c in cats)
-
-    def uneven(parts):
-        return max(abs(sum(n[v, w] for v, q in enumerate(parts) if q == p) / total[w] - 1 / PARTS) for p in range(PARTS) for w in total)
-    r = random.Random(0)
-    parts = min(([r.randrange(PARTS) for _ in range(visit + 1)] for _ in range(2000)), key=uneven)
-    for c in cats:
-        c["part"] = parts[c["visit"]]
-    print(visit + 1, "visits", dict(total), flush=True)
-
+SURE, PICTURES = .8, 3
 
 if __name__ == "__main__":
-    cats = names.pick_pictures()
-    split_visits(cats)
-    everyone = len(cats)
-    cats, x = names.describe_cats(cats)
-    belly, stay = names.weigh_pictures(cats)
-    part = torch.tensor([c["part"] for c in cats])
-    for p in range(PARTS):
-        m = names.train_belly_or_miso(x[part != p], belly[part != p], stay[part != p])
-        for i in (part == p).nonzero().flatten().tolist():
-            cats[i]["belly"] = round(names.belly_score(m, x[i, 0]).item(), 4)
+    m = torch.load(cf.SIT / f"name_model_v{names.VERSION}.pt")
+    cats, x = names.describe_cats(json.loads((cf.SIT / f"label_versions/name_v{names.VERSION}.json").read_text())["test"])
+    stays = collections.defaultdict(list)
+    for c, one in zip(cats, x):
+        c["belly"] = round(names.belly_score(m, one[0]).item(), 4)
+        stays[c["group"]].append(c)
     (cf.SIT / f"name_scores_v{names.VERSION}.json").write_text(json.dumps(cats))
-    right = collections.Counter(c["who"] for c in cats if (c["belly"] >= .5) == (c["who"] == "belly"))
-    print(f"our detector sees {len(cats)} of {everyone}. Right: Belly {right['belly']} of {int(belly.sum())}, Miso {right['miso']} of {int((1 - belly).sum())}")
+    for who in ("belly", "miso"):
+        mine = [c for c in cats if c["who"] == who]
+        print(f"{who}: {sum((c['belly'] >= .5) == (who == 'belly') for c in mine)} of {len(mine)} pictures right", flush=True)
+    long = [s for s in stays.values() if len(s) >= PICTURES]
+    mean = [(sum(c["belly"] for c in s) / len(s), s[0]["who"]) for s in long]
+    named = [(b >= .5) == (who == "belly") for b, who in mean if max(b, 1 - b) >= SURE]
+    print(f"stays with {PICTURES} pictures or more: {len(long)}, got a name: {len(named)}, right name: {sum(named)}", flush=True)

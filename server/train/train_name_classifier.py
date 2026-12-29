@@ -4,11 +4,13 @@ DINOv2 (a ready-made model from Meta) turns each cat into 384 numbers. We only l
 Names come from label_same_spot.py: a name you gave, on every photo where that cat stayed in the same spot. Running cats aren't in there.
 At most 6 pictures per stay, or one long nap would count hundreds of times. Only cats that our detector sees too:
 the older labels took an empty tunnel for a cat 198 times.
-It learns from all of them. validate/validate_name_classifier.py tests it.
+It never learns from 28 December (TEST_DAY). validate/validate_name_classifier.py tests it on that day.
 
-    ~/venv/bin/python -m server.train.train_name_classifier     # writes cat_data/sit/name_model.pt
+    ~/venv/bin/python -m server.train.train_name_classifier     # writes cat_data/sit/name_model_v2.pt and label_versions/name_v2.json
 """
 import collections
+import datetime as dt
+import json
 
 import cv2
 import torch
@@ -18,7 +20,7 @@ from server import DETECTOR
 from server.data_curation.label_names import label_same_spot as sn
 from server.data_curation.label_sitting import label_queue as cf
 
-VERSION = 1
+VERSION = 2
 STAY = 6  # pictures of one stay, at most
 SMALLEST, SURE = 80, 0.5  # pixels, and the same cutoff as the camera
 MEAN, STD = torch.tensor([.485, .456, .406]).view(3, 1, 1), torch.tensor([.229, .224, .225]).view(3, 1, 1)
@@ -89,7 +91,19 @@ def weigh_pictures(cats):
     return torch.tensor([float(c["who"] == "belly") for c in cats]), torch.tensor([n[c["group"]] ** -.5 for c in cats])
 
 
+def split_days(cats):
+    """Pictures to learn from, and pictures of the test day. 30 minutes around the test day stay out of both."""
+    start = dt.datetime.fromisoformat(cf.TEST_DAY)
+    hours = [(c, (dt.datetime.fromisoformat(c["time"]) - start).total_seconds() / 3600) for c in cats]
+    return [c for c, h in hours if h < -.5 or h >= 24.5], [c for c, h in hours if 0 <= h < 24]
+
+
 if __name__ == "__main__":
-    cats, x = describe_cats(pick_pictures())
-    torch.save(train_belly_or_miso(x, *weigh_pictures(cats)), cf.SIT / "name_model.pt")
+    learn, test = split_days(pick_pictures())
+    saved = cf.SIT / f"label_versions/name_v{VERSION}.json"  # the exact labels of this version
+    saved.unlink(missing_ok=True)
+    saved.write_text(json.dumps({"training": learn, "test": test}))
+    print("training", len(learn), "test", len(test), dict(collections.Counter(c["who"] for c in learn)), flush=True)
+    cats, x = describe_cats(learn)
+    torch.save(train_belly_or_miso(x, *weigh_pictures(cats)), cf.SIT / f"name_model_v{VERSION}.pt")
     print("DONE. Next: python -m server.validate.validate_name_classifier", flush=True)
