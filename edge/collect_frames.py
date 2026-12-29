@@ -166,7 +166,8 @@ def name_cats_loop():
 
 
 def follow_cats(events, img, at, found):
-    """What is each cat doing, and who is it? Writes down the new events and gives the boxes with their labels."""
+    """What is each cat doing, and who is it? Writes down the new events and gives the boxes with their labels.
+    Don't print here: the log is on the SD card, and one print made the detector wait 5.7 seconds (29 December)."""
     names = [named.get() for _ in range(named.qsize())]
     seen, pictures = [], {}
     for box in found:
@@ -174,7 +175,6 @@ def follow_cats(events, img, at, found):
         pictures[box] = cat, sitting_classifier_model.classify_pose(cat)
         seen.append((box, pictures[box][1], next((belly for spot, belly in names if overlap(spot, box) >= SAME_SPOT), None)))
     for e in events.look(at, seen):
-        print(f"[event] {e['cat'] or 'a cat'} {e['event']}", flush=True)
         queue_frames.add(EVENTS / time.strftime("%Y-%m-%d.jsonl", time.localtime(at)), (json.dumps(e) + "\n").encode())
     labels = []
     for c in [c for c in events.cats if c["seen"] == at]:
