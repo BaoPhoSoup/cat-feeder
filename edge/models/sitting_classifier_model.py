@@ -1,14 +1,11 @@
-"""Sitting classifier model: is the cat sitting, lying down or moving? The camera doesn't use this yet.
-
-Its model file is the last.pt of server/train/train_sitting_classifier.py. Put it in weights/ as sitting_v3.pt first.
-"""
+"""Sitting classifier model: is the cat sitting, lying down or moving? Runs on every cat in every look."""
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
-from models import IN_USE, WEIGHTS
+from models import IN_USE, load_small_model
 
-model = YOLO(str(WEIGHTS / f"{IN_USE['sitting_classifier']}.pt"))
+model = load_small_model(IN_USE["sitting_classifier"])
+ANSWERS = "lying_down", "moving", "sitting"  # in the order the model gives them
 
 
 def cut_out_cat(img, x1, y1, x2, y2, size=224):
@@ -22,7 +19,6 @@ def cut_out_cat(img, x1, y1, x2, y2, size=224):
     return cv2.resize(out, (size, size), interpolation=cv2.INTER_AREA)
 
 
-def classify_pose(img, x1, y1, x2, y2):
-    """What one cat is doing, and how sure the model is."""
-    p = model(cut_out_cat(img, x1, y1, x2, y2), imgsz=224, verbose=False)[0].probs
-    return model.names[p.top1], float(p.top1conf)
+def classify_pose(cat):
+    """How sure it is of each: {"lying_down": 0.05, "moving": 0.02, "sitting": 0.93}. cat: a picture from cut_out_cat()."""
+    return dict(zip(ANSWERS, model(cv2.cvtColor(cat, cv2.COLOR_BGR2RGB) / 255)))
