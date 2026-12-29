@@ -37,14 +37,15 @@ import time
 import cv2
 
 import box_cats as bc
+import pick_frames
 import label_grid
 
 GAP = 60  # seconds: longer without a sighting = a new track
 HINT = 0.05  # weakest YOLO score that counts, and only where a cat was seen just before AND after
 SEEN = 0.25  # score that starts a track
 SURE = 0.7  # a track needs one sighting this good (and a second sighting), otherwise you get asked
-OURS = bc.HERE / "yolo_cats_v2.pt"  # our own model, same as detect_test.py
-SCANNED = (OURS.name, "yolo_cats_v1.pt")  # scans by these models are kept. Leave one out = its photos are scanned again
+OURS = pick_frames.MODEL  # our own model, set in one place: pick_frames.py
+SCANNED = (OURS.name, "yolo_cats_v2.pt", "yolo_cats_v1.pt")  # scans by these models are kept. Leave one out = its photos are scanned again
 OURS_SEEN = 0.4  # ours is surer of real cats, so it gets a higher cutoff (below it: a hint)
 OURS_HINT = 0.1
 CATS = 2  # Belly and Miso
