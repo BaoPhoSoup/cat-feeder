@@ -4,7 +4,7 @@
 
 Around a moving cat it saves 3 frames a second (helpers/check_moving_cat.py decides that), otherwise one every 20 seconds.
 The sync scripts then send the photos to the server, where data curation starts.
-What the cats do, like "Miso sat down", goes into events/<day>.jsonl (helpers/find_events.py decides that).
+What the cats do, like "Miso sat down", goes out as events (helpers/find_events.py decides that, helpers/send_events.py sends them).
 """
 import json
 import logging
@@ -21,7 +21,7 @@ from flask import Flask, Response, redirect
 from libcamera import controls
 from picamera2 import Picamera2
 
-from helpers import queue_frames
+from helpers import pretend_feeder, queue_frames, send_events
 from helpers.check_moving_cat import MovingCatCheck, overlap
 from helpers.find_events import SAME_SPOT, CatEvents
 from models import cat_detector_model, name_classifier_model, sitting_classifier_model
@@ -38,7 +38,8 @@ LOOK_EVERY = 1  # seconds between looks when nothing changes in the picture. Whe
 CHANGED = 16  # brightness steps (0-255) a pixel must change to count
 SPOT = 120  # changed pixels next to each other, in a picture 461 pixels wide, that count as "something moved"
 RUNS = SAVE_TO.with_name("runs")  # test recordings: every frame, whatever the detector says. Never train on these
-EVENTS = SAVE_TO.with_name("events")  # one file per day, one line per event
+STILL_ON = 5 * 60  # seconds between two "still on" events. Without them, a broken camera looks the same as no cats
+NAME_TRIES = 10  # pictures of one cat for the name model. Still not sure = stop until the cat moves
 RECORD_FOR = 5 * 60  # seconds. Open /record in the browser to start one. It stops by itself
 CAT = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. "cat_miso": only that cat is in the room
 BEFORE = 5  # seconds to go back when a cat starts moving. These frames are kept in memory until then
@@ -55,7 +56,7 @@ moved_at = 0  # when the picture last changed
 record_until = 0  # a test recording runs until this time
 boxes = []  # newest cat boxes: (x1, y1, x2, y2, label)
 moving_at = 0  # when a cat was last seen moving
-to_name = queue.Queue()  # the newest picture of a sitting cat without a name, one at a time: (box, picture)
+to_name = queue.Queue()  # the newest picture of a sitting or lying down cat without a name, one at a time: (box, picture)
 named = queue.Queue()  # answers of the name model: (box, how sure it is Belly)
 stats = {"frames": 0, "cats": 0, "served": 0, "detects": 0, "saved": 0, "batches": 0}
 
@@ -178,13 +179,13 @@ def follow_cats(events, img, at, found):
         pictures[box] = cat, sitting_classifier_model.classify_pose(cat)
         seen.append((box, pictures[box][1], next((belly for spot, belly in names if overlap(spot, box) >= SAME_SPOT), None)))
     for e in events.look(at, seen):
-        queue_frames.add(EVENTS / time.strftime("%Y-%m-%d.jsonl", time.localtime(at)), (json.dumps(e) + "\n").encode())
+        send_events.publish(e)
     labels = []
     for c in [c for c in events.cats if c["seen"] == at]:
         cat, says = pictures[c["box"]]
         doing, name = max(says, key=says.get), events.name(c)
         labels.append((*c["box"], f"{name or 'cat'} {doing.replace('_', ' ')} {says[doing]:.0%}"))
-        if doing == "sitting" and not name and not to_name.unfinished_tasks:
+        if doing != "moving" and not name and len(c["belly"]) < NAME_TRIES and not to_name.unfinished_tasks:
             to_name.put((c["box"], cat))
     return labels
 
@@ -215,13 +216,16 @@ def find_cats_loop():
 
 
 def status_loop():
-    """Every 5 seconds print how fast the camera runs and how many frames browsers fetched."""
-    last = dict(stats)
+    """Every 5 seconds print how fast the camera runs and how many frames browsers fetched. Also tells the server that the camera works."""
+    last, told = dict(stats), time.time()
     while True:
         time.sleep(5)
         cam_fps = (stats["frames"] - last["frames"]) / 5
         web_fps = (stats["served"] - last["served"]) / 5
         det_fps = (stats["detects"] - last["detects"]) / 5
+        if cam_fps and det_fps and time.time() - told >= STILL_ON:
+            told = time.time()
+            send_events.happened("still on")
         size = len(latest) // 1024 if latest else 0
         print(f"[status] camera {cam_fps:.1f} fps | sent to browsers {web_fps:.1f} fps | "
               f"YOLO {det_fps:.1f}/s | frame {size} KB | cats seen {stats['cats']} | "
@@ -287,6 +291,9 @@ threading.Thread(target=find_cats_loop, daemon=True).start()
 threading.Thread(target=name_cats_loop, daemon=True).start()
 threading.Thread(target=save_frames_loop, daemon=True).start()
 queue_frames.start()
+pretend_feeder.start()
+send_events.start()
+send_events.happened("camera started")
 threading.Thread(target=status_loop, daemon=True).start()
 print(f"Saving {CAT} frames every second" if CAT else
       f"Saving 1 frame a second around a moving cat, else 1 every {IDLE_EVERY}s", flush=True)
