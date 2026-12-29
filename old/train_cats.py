@@ -1,7 +1,7 @@
 """Train a Belly vs Miso classifier on the crops, then score it on the check set (val).
 
-    uv run make_dataset.py   # first, whenever crops changed
-    uv run train_cats.py
+    uv run old/make_dataset.py   # first, whenever crops changed
+    uv run old/train_cats.py
 
 The model goes to runs/<name>/weights/best.pt.
 Every check crop it gets wrong is linked into cat_data/results/<name>/wrong/,
@@ -14,7 +14,7 @@ from ultralytics import YOLO
 
 DATA = Path.home() / "Pictures" / "cat_data"
 
-model = YOLO("yolo11n-cls.pt")  # small classifier pretrained on ImageNet; we only teach it 2 cats
+model = YOLO("weights/yolo11n-cls.pt")  # small classifier pretrained on ImageNet; we only teach it 2 cats
 model.train(data=str(DATA / "dataset"), epochs=5, imgsz=224, batch=32, device="cpu",
             workers=2, project="runs", name="belly_vs_miso", plots=False)
 

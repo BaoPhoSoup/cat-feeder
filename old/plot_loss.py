@@ -1,6 +1,6 @@
 """Graph training vs test data loss per epoch, to spot overfitting.
 
-    uv run plot_loss.py [run name, default belly_vs_miso]
+    uv run old/plot_loss.py [run name, default belly_vs_miso]
 
 Saves runs/classify/runs/<name>/loss.png.
 Both lines going down = still learning. Train down but test data going up = overfitting.
