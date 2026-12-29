@@ -63,9 +63,7 @@ The owner parked the first two on 29 December. Sitting comes first.
 
 - **Events:** moments instead of single photos, like "Miso sat down at 6:02 PM". The full plan is in Git, in commit `2f3e188`.
 - **Test scores in Grafana,** with the label version next to each training.
-- **Disk space:** the server has 143 GB free. Until 28 December it got 11 to 13 GB of photos a day. Since 29 December the camera saves one
-  quiet photo every 20 seconds instead of every 5, and smaller files. The first 11 hours were 1.2 GB. With busy evenings that's probably 3 to
-  4 GB a day, so enough for about a month. Measure it again after a full day.
+- **Disk space:** fine for now, 143 GB free. The owner turns the camera off if it ever gets full.
 - Food: only after a cat sat for 2 seconds.
 - A new name model on the camera. Version 1 named 154 of 163 sitting cats right on saved photos and needs about 0.4 seconds per cat on the Pi.
 - A test on a completely new day, with labels checked by a person.
