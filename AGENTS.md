@@ -1,0 +1,92 @@
+# Working on the cat feeder
+
+Read this first, whichever agent you are. Then read `IMPROVEMENTS.md`: it says what is going on right now and what comes next.
+Together, these two files replace the chat history. If something matters for the next agent, write it there.
+
+## The goal
+
+A feeder that drops food only when a cat is sitting, so the cats learn to sit for food. Three models run one after the other:
+
+1. **Detector:** is there a cat, and where? A cat must get its box within 1 second of showing up.
+2. **Sitting model:** is it sitting, lying down or moving?
+3. **Name model:** is it Belly or Miso?
+
+## How we improve something
+
+One improvement at a time, from question to decision.
+
+1. **Question.** The owner notices something, often on a whiteboard or by dictating it. Turn it into one question that a test can answer.
+2. **Scope.** Add it to `IMPROVEMENTS.md`: which code changes, which labels, the pass mark, and what stays out. Set the pass mark before
+   the test. The owner says yes before you build it.
+3. **Branch.** Name it after the improvement, like `detector-4.1` or `sitting-4`. Use the same name for the label version and the training
+   run, so a number in Grafana leads back to the exact code and labels.
+4. **Labels.** Finish and check them, then save that exact version (see "Where things are"). Never train on labels that aren't saved.
+5. **Train and test.** Compare with the version that is live now, on the same test photos.
+6. **Decide.** Show the result, the bad parts too. The owner decides: use it, change it or drop it. Write the result and the decision in
+   `IMPROVEMENTS.md`, then merge.
+
+Before you stop working, update "Right now" in `IMPROVEMENTS.md`.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| What we're changing, why, and how it went | `IMPROVEMENTS.md` |
+| Code | This repo |
+| Training numbers | Grafana. `sit/run_numbers.py` on the server provides them |
+| Detector test scores | `/data/cat_data/tests/scores.csv` on the server, written by `score_yolo.py` |
+| Plans, drawings, and versions compared side by side | Two whiteboards on claude.ai: "Cat detector metrics" and "Cat system whiteboard" |
+| Labels and photos each detector learned from | `/data/cat_versions` on the server. A private Git folder with one tag per version. Its README explains it |
+| Labels each sitting and name model learned from | `/data/cat_data/sit/label_versions` on the server |
+| All photos and current labels | `/data/cat_data` on the server |
+| Finished stories | `REPORT.md` and `blurry_cat_report.md` |
+| Home addresses, pages to open and daily commands | `SERVER.md` in the project folder on the Pi. Not in Git, because this repo is public |
+
+## The two computers
+
+- **Raspberry Pi:** runs the camera and all live models, from `~/Feeder Program` (this repo). It has to work without the server.
+- **Server** (`ssh cat-server` from the Pi): only labels and trains. `~/feeder` holds the files from the top folder of this repo, and
+  `~/sit` holds the files from `sit/`.
+- **Code doesn't copy itself.** After a change, copy the file to the server and commit it here, so both stay the same.
+
+## Ask the owner first
+
+- Stopping or restarting the camera.
+- Putting a new model on the Pi. It also has to beat the live one on photos that neither has trained on.
+- Changing a label the owner made. In the detector labels, `"by": "auto"` or `"by": "claude"` means the owner didn't make it.
+- Starting a detector training.
+- Pushing to GitHub.
+- Heavy tests on the Pi while the camera is on.
+
+## Never
+
+- Delete photos on the server. It has the main copy.
+- Commit photos, keys, home addresses or label files. The repo is public.
+- Train on the times in `/data/cat_data/tests/held_back.txt` or on recordings in `runs/`. They are only for testing.
+- Test on frames around a moving cat that `pick_frames.py` chose. Version 3 helped to pick them, so its score would look too good.
+- Fill in an answer on a label page for a cat without a label. It gets saved without anyone looking at it.
+- Say "the camera can do this" when it only worked on saved photos.
+
+## What the labels mean
+
+- **Box a cat** when its head or at least half of it shows. Blurry is fine if you can tell it's a cat. Skip photos with only a tail.
+- **Sitting:** upright, head higher than the torso, front legs mostly straight.
+- **Lying down:** fully down on its belly.
+- **Crouching:** low, but not fully down. It has its own label.
+- **Moving:** on its feet. Standing still counts too, because one photo can't show speed.
+- The owner's names for the cats are right, also when a model disagrees.
+
+## Easy to get wrong
+
+- Any program on the server with "train" in its name pauses Qwen, the home AI model that checks labels. So does opening the graphics card.
+- Two trainings don't fit on the graphics card. Check `nvidia-smi` first.
+- The Pi's SD card can freeze for up to 30 seconds. Nothing that has to be quick may wait for it.
+- In the sitting tests, versions 1 and 2 used 5 random parts and version 3 used 28 December. Don't compare their totals directly.
+
+## How the owner likes it
+
+- **Replies:** very short bullets, the result first, at most one or two questions. Times in US Central with AM/PM.
+- **Code:** as little as possible. No feature nobody asked for.
+- **Commits:** at most 2 files each, with a short message, like "Moving cat detection added | saves 3 frames a second".
+- **Whiteboards:** little text. Each box has the question it answers on top.
+- **Reports:** only tests that were really run, in the owner's own words, with the downsides.
