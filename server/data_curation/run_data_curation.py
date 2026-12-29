@@ -15,7 +15,8 @@ from server.data_curation.label_boxes import label_nearby_frames, label_with_yol
 from server.grafana import report_daily_labels
 
 bc = al.bc
-ALSO_RUN = ("data_curation.label_sitting.label_by_hand", "grafana.report_model_runs")  # the sitting and name labels, and the numbers for Grafana
+ALSO_RUN = ("data_curation.label_sitting.label_by_hand", "grafana.report_model_runs",  # the sitting and name labels, and the numbers for Grafana
+            "events.save_events", "events.send_messages")  # what the camera saw, and messages to the owner's phone
 EVERY = 60  # seconds between refreshes
 IN_USE = 120  # seconds since the last answer = you're probably still answering
 last_used = 0

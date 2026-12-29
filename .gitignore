@@ -26,6 +26,9 @@ qwen_url.txt
 # Address of the server, read by edge/sync
 server.env
 
+# Login for the broker, and the channel for phone messages
+broker.env
+
 # Keys, and the models that are in use
 .env
 weights/
