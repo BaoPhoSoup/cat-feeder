@@ -1,0 +1,4 @@
+# The model versions in use. The camera and the server both read this, so change a version here and nowhere else.
+# First put the model in weights/: <name>.pt on the server, <name>_ncnn_model on the Pi. Then restart the camera and run_data_curation.py.
+cat_detector = "yolo_cats_v4_1"
+sitting_classifier = "sitting_v3"   # labels new cats on the server. The camera doesn't use it yet
