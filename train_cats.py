@@ -15,7 +15,7 @@ from ultralytics import YOLO
 DATA = Path.home() / "Pictures" / "cat_data"
 
 model = YOLO("yolo11n-cls.pt")  # small classifier pretrained on ImageNet; we only teach it 2 cats
-model.train(data=str(DATA / "dataset"), epochs=20, imgsz=224, batch=32, device="cpu",
+model.train(data=str(DATA / "dataset"), epochs=5, imgsz=224, batch=32, device="cpu",
             workers=2, project="runs", name="belly_vs_miso", plots=False)
 
 run = Path(model.trainer.save_dir)
