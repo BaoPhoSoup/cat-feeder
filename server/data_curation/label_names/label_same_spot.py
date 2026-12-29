@@ -4,6 +4,7 @@
    A running cat gets no name: it's too hard to tell who it is, and following it mixes up the two cats.
 2. A name you gave goes to the whole group. Exactly two cats in a photo, and one is Belly? Then the other one is Miso.
 3. Two of your names in one group that don't agree = the whole group gets no name.
+4. Groups without a name can get one from Claude, who looks at the pictures (claude_names.json). Yours always win.
 Groups without a name, biggest first, are on http://<server>:8010/?more. One tap there names the whole group.
 
     ~/venv/bin/python -m server.data_curation.label_names.label_same_spot     # cat_data/sit/spread_names.json and cat_data/sit/ask_names.json
@@ -99,6 +100,11 @@ def copy_names():
     for a, b in both:
         names[a] |= {FLIP[w] for w in direct.get(b, ())}
         names[b] |= {FLIP[w] for w in direct.get(a, ())}
+    for c in cf.load("claude_names.json") or []:  # Claude named these by eye. Only for groups where you said nothing
+        stem = c["photo"].split("/")[-1][:-4]
+        for i, b in enumerate(boxes.get(stem, [])):
+            if cf.overlap(b, c["box"]) >= 0.6 and not names[group[stem, i]]:
+                names[group[stem, i]] = {c["who"]}
     out, open_, members = [], collections.defaultdict(list), collections.defaultdict(list)
     for (s, i), g in group.items():
         c = {"photo": f"photos/2026-{s[:2]}-{s[2:4]}/cat/{s}.jpg", "box": boxes[s][i], "time": str(dt.datetime.fromtimestamp(seconds(s)))}
