@@ -106,13 +106,15 @@ def lying_list():
         now = cat_folders.pose(c["id"], a, qwen, claude)
         if "doubt" in request.args:  # sitting cats too, filled in with the label they have now
             if c["id"] in doubt:
-                cats.append({"id": c["id"], "pic": n, "a": now if now in ("yes", "lying", "moving", "unsure") else None, "guess": claude.get(c["id"])})
+                cats.append({"id": c["id"], "pic": n, "a": now if now in ("yes", "lying", "crouching", "moving", "unsure") else None, "guess": claude.get(c["id"])})
             continue
         if c["id"] in asked or now == "no" and c["id"] in qwen and claude.get(c["id"]) != "unsure" or "all" in request.args and now in ("no", "lying", "moving"):
             if "all" not in request.args:
                 asked.add(c["id"])  # it stays on the page after your answer
             mine = a.get(c["id"])
             cats.append({"id": c["id"], "pic": n, "a": None if mine == "no" else mine, "guess": claude.get(c["id"]) or qwen.get(c["id"])})
+    if "doubt" in request.args:  # new cats that probably sit or lie down come first
+        return jsonify(sorted(cats, key=lambda x: answers(AUTO).get(x["id"], {}).get("moving", 0)))
     return jsonify(sorted(cats, key=lambda x: x["guess"] != "lying"))  # the same kind together: a wrong one stands out
 
 
@@ -286,11 +288,11 @@ fetch("/sitting/list"+location.search).then(r=>r.json()).then(l=>{L=l;const k=l.
 </script>"""
 
 LYING = SIT
-for old, new in (("Is this cat sitting?", "Lying down or moving?"),
+for old, new in (("Is this cat sitting?", "Sitting, lying down or moving?"),
                  ("Tap every cat that sits upright: bottom down, head higher than the torso, front legs mostly straight", "Look only at the cat in the yellow box. Tap to change its label"),
-                 ("Tap twice = can't tell", "Lying down = fully down on its belly. Crouching = low, but not fully down. Sitting = upright, head higher than the torso, front legs mostly straight. On its feet = standing, walking or running"),
-                 ("T={yes:\"Sitting\",unsure:\"Can't tell\",no:\"\"}", "T={lying:\"Lying down\",crouching:\"Crouching\",yes:\"Sitting\",moving:\"On its feet\",unsure:\"Can't tell\",none:\"Tap to label\"}"),
-                 ("N={no:\"yes\",yes:\"unsure\",unsure:\"no\"}", "N={none:\"lying\",lying:\"crouching\",crouching:\"yes\",yes:\"moving\",moving:\"unsure\",unsure:\"lying\"}"),
+                 ("Tap twice = can't tell", "Sitting = upright, front legs mostly straight. Lying down = belly on the floor. Moving = on its feet. Crouching = belly off the floor, left out"),
+                 ("T={yes:\"Sitting\",unsure:\"Can't tell\",no:\"\"}", "T={lying:\"Lying down\",crouching:\"Crouching\",yes:\"Sitting\",moving:\"Moving\",unsure:\"Can't tell\",none:\"Tap to label\"}"),
+                 ("N={no:\"yes\",yes:\"unsure\",unsure:\"no\"}", "N={none:\"yes\",yes:\"lying\",lying:\"moving\",moving:\"crouching\",crouching:\"unsure\",unsure:\"yes\"}"),
                  (":\"no\";const d", ":\"none\";const d"),  # not labeled: isn't saved
                  ("JSON.stringify(now)", "JSON.stringify(Object.fromEntries(Object.entries(now).filter(v=>v[1]!=\"none\")))"),
                  ("if(now[x.id])x.a", "if(now[x.id]&&now[x.id]!=\"none\")x.a"),
