@@ -1,9 +1,9 @@
 """The exam every new cat finder takes: same photos, same rules, pass or fail.
 
-    python score_yolo.py yolo_cats_v2.pt yolo_cats_v3.pt      # first = the one in use, the others want its place
-    python score_yolo.py ... --show                           # also save pictures of every miss and wrong box
+    python -m server.validate.validate_cat_detector weights/yolo_cats_v2.pt weights/yolo_cats_v3.pt      # first = the one in use, the others want its place
+    python -m server.validate.validate_cat_detector ... --show                           # also save pictures of every miss and wrong box
 
-Photos and answers are in cat_data/tests/<name>/. No version may train on them: make_box_dataset.py --held-back
+Photos and answers are in cat_data/tests/<name>/. No version may train on them: train/prepare_training_photos.py --held-back
 leaves out the times in cat_data/tests/held_back.txt.
 In the answers, 0 = a cat that must be found, 1 = only an ear, a tail or a bit of back: not counted, found or not.
 A cat counts as found if a box overlaps it by at least half. Any box that isn't on a cat is a wrong box.
@@ -35,7 +35,7 @@ def overlap(a, b, of_a=False):
     return w * h / (size(a) if of_a else size(a) + size(b) - w * h)
 
 
-def answers(photo, w, h):
+def read_answers(photo, w, h):
     cats, parts = [], []
     for row in (photo.parents[1] / "labels" / f"{photo.stem}.txt").read_text().splitlines():
         kind, x, y, bw, bh = (float(v) for v in row.split())
@@ -43,7 +43,7 @@ def answers(photo, w, h):
     return cats, parts
 
 
-def score(file, photos, args):
+def score_version(file, photos, args):
     """Returns the cats found and the photos with a wrong box, as sets, so two versions can be compared cat by cat."""
     model = YOLO(str(file))
     cat = next(k for k, name in model.names.items() if name == "cat")  # 15 in the old one, 0 in ours
@@ -51,7 +51,7 @@ def score(file, photos, args):
     total, found, wrong, seconds = 0, set(), set(), []
     for p in photos:
         img = cv2.imread(str(p))
-        cats, parts = answers(p, img.shape[1], img.shape[0])
+        cats, parts = read_answers(p, img.shape[1], img.shape[0])
         t = time.time()
         left = model(img, classes=[cat], imgsz=args.imgsz, conf=conf, verbose=False)[0].boxes.xyxy.tolist()
         seconds.append(time.time() - t)
@@ -80,7 +80,7 @@ def score(file, photos, args):
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("models", type=Path, nargs="+")
-    args.add_argument("--imgsz", type=int, default=640, help="same as detect_test.py")
+    args.add_argument("--imgsz", type=int, default=640, help="same as collect_frames.py")
     args.add_argument("--conf", type=float, help="cutoff for all models, instead of the ones in live use")
     args.add_argument("--every", type=int, default=1, help="only every 10th photo, for example: enough to measure the speed")
     args.add_argument("--show", action="store_true", help="save pictures of the mistakes in cat_data/results/")
@@ -90,11 +90,11 @@ if __name__ == "__main__":
         raise SystemExit(f"No test photos in {DATA / 'tests'}")
     all_photos, first = [p for photos in tests.values() for p in photos], None
     for m in args.models:
-        total, found, wrong, speed = score(m, all_photos, args)
+        total, found, wrong, speed = score_version(m, all_photos, args)
         print(f"\n{m.name}")
         for name, photos in [*tests.items(), ("all together", all_photos)]:
             here = set(photos)
-            n = total if photos is all_photos else sum(len(answers(p, 1, 1)[0]) for p in photos)
+            n = total if photos is all_photos else sum(len(read_answers(p, 1, 1)[0]) for p in photos)
             f, w = sum(p in here for p, _ in found), len(wrong & here)
             print(f"  {name:12s} cats found {f}/{n} ({f / max(n, 1):.0%}) | photos with a wrong box {w}/{len(photos)} ({w / len(photos):.0%})")
             if args.every == 1:

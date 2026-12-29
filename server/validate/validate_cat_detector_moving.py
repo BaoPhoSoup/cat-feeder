@@ -1,6 +1,6 @@
 """How many moving cats does each version of the cat finder see? Runs on the 240 photos of the ball session of 28 December, with Claude's marks.
 
-    nice ~/venv/bin/python score_moving.py 3 4     # versions, from ~/feeder/yolo_cats_v<nr>.pt. Another cutoff: CUT=.4 in front
+    nice ~/venv/bin/python -m server.validate.validate_cat_detector_moving 3 4     # versions, from weights/yolo_cats_v<nr>.pt. Another cutoff: CUT=.4 in front
 """
 import collections
 import json
@@ -40,7 +40,7 @@ def kind(i):
 
 
 for v in sys.argv[1:]:
-    m, c, seen = YOLO(f"/home/cat/feeder/yolo_cats_v{v}.pt"), collections.Counter(), {}
+    m, c, seen = YOLO(f"weights/yolo_cats_v{v}.pt"), collections.Counter(), {}
     for i, p in enumerate(P):
         boxes = [d for d in m(R + p, imgsz=(384, 640), conf=.1, device="cpu", verbose=False)[0].boxes.data.tolist() if d[4] >= CUT]
         window = [d for d in boxes if d[2] < 440 and d[3] < 440]  # the other cat sat in the window the whole time
