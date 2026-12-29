@@ -1,7 +1,7 @@
 """Cut every cat out of the saved photos, ready for training Belly vs Miso.
 
-    uv run crop_cats.py              # today's photos
-    uv run crop_cats.py 2026-12-20   # one day
+    uv run old/crop_cats.py              # today's photos
+    uv run old/crop_cats.py 2026-12-20   # one day
 
 photos/<day>/cat_belly/1220_162439.jpg  ->  crops/<day>/cat_belly/1220_162439_0.jpg
 Folders named after one cat keep only the biggest cat per photo (only that cat was in the room).
@@ -21,7 +21,7 @@ MIN_SIDE = 120  # px: smaller cats are too far away to tell apart
 PAD = 0.1  # keep 10% extra around the box so ears and tails aren't cut off
 
 day = sys.argv[1] if len(sys.argv) > 1 else time.strftime("%Y-%m-%d")
-model = YOLO("yolo26s.pt")
+model = YOLO("weights/yolo26s.pt")
 
 for folder in sorted((DATA / "photos" / day).iterdir()):
     if folder.name == "no_cat":
