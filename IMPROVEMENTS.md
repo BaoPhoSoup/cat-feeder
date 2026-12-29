@@ -4,14 +4,14 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 3:04 PM.
+Updated 29 December 2026, 3:50 PM.
 
-- **On the camera:** detector version 4.1 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
-- **On the server:** everything runs from `~/cat-feeder`, with detector 4.1. The label service also starts the label page and the Grafana numbers,
-  and starts them again when they stop.
-- **Order the owner said yes to on 29 December:** automatic labels, then `sitting-4` and `name-2`, then the camera, then `events-1`. Food comes later.
-- **Waiting for the owner:** the decision on `sitting-4` and `name-2`. Both are trained and tested, see their results below.
-- **Needs a new yes:** restarting the camera, and new models on it.
+- **On the camera** since 3:33 PM: detector 4.1, sitting version 4 and name version 2. It writes down "Belly sat down" and the other events in
+  `~/Pictures/cat_data/events/<day>.jsonl` on the Pi. No food.
+- **On the server:** the same versions, from `~/cat-feeder`. New cats get their labels with sitting version 4 and Qwen.
+- **Next: `events-1`.** The live test runs on 30 December. No model learns from that day, it's in `held_back.txt`.
+- **Waiting for the owner:** where should a sit count? See the first try of `events-1`.
+- **Needs a new yes:** the next camera restart, and food.
 - **The owner doesn't label anymore** (29 December). Claude looks at the cats that the models can't work out, right before a training.
 
 ## Next, to pick from
@@ -64,13 +64,13 @@ Updated 29 December 2026, 3:04 PM.
   Better than version 3, but not finished. 7 of the 10 wrong ones are lying down cats, mostly seen from behind. It also says "sitting" for 44 of the
   288 cats that are left out of the test, like crouching ones. A test on single photos doesn't show what the 2 seconds rule filters out.
 - **Automatic labels tested again with version 4:** moving 284 of 284, sitting 44 of 48, lying down 29 of 32. So lying down doesn't become automatic.
-- **Decision:** by the owner
+- **Decision:** on the camera since 29 December, 3:33 PM. The owner said yes to that, to see how well it works. On the Pi: 8 ms per cat.
 - **Labels of version 3, checked on 29 December:** no photo is in both training and test, and the closest two are 34 minutes apart. The owner
   labeled every sitting and lying down cat. Most moving cats (432 of 500) were labeled by Claude by eye.
 
 ### name-2: is it Belly or Miso?
 
-- **Why:** the camera still uses the model of 20 December. On 28 December it named only 35 of 46 sitting cats right.
+- **Why:** the camera still used the model of 20 December. On 28 December it named only 35 of 46 sitting cats right.
 - **Changes:** names from 29 December, and 28 December becomes the test day, like for the sitting model. The model doesn't name cats for its own
   training, because it would learn its own mistakes. Claude named 82 stays of 29 December by eye, in `claude_names.json`. On stays that the owner
   had named, 33 of 34 matched. The owner's names always win, and Claude never names cats on the test day.
@@ -92,7 +92,7 @@ Updated 29 December 2026, 3:04 PM.
   | Is that name right? | 86 of 100 | 113 of 115 | 107 of 109 | 98 of 100 | Yes |
 
   Clearly better than the model on the camera, but not better than "Now". One more day of names hardly helped.
-- **Decision:** by the owner
+- **Decision:** on the camera since 29 December, 3:33 PM, instead of the 20 December model.
 - **On the Pi:** about 0.4 seconds per cat, so it only runs on a cat that sits. A cat that isn't sitting shows as "cat", without a name.
 
 ### events-1: can it say "Miso sat down"?
@@ -102,7 +102,7 @@ Updated 29 December 2026, 3:04 PM.
 - **Rules:** sat down = sitting for 2 seconds and at least 3 looks. A look that says lying down or moving starts the 2 seconds again. A look that
   isn't sure changes nothing. Arrived = seen in 2 looks, left = not seen for 1 minute. Not sure who it is = "a cat sat down".
 - **Not part of it:** food.
-- **Goals,** on the live camera with 30 real sits, on days no model trained on. The owner confirms them:
+- **Goals,** on the live camera with 30 real sits, on days no model trained on. Claude checks them by eye:
 
   | Question | Goal |
   |---|---|
@@ -111,12 +111,26 @@ Updated 29 December 2026, 3:04 PM.
   | Does it say "sat down" when no cat sat? | Never |
 
 - The recording of 28 December is only for building it, not for the score.
+- **First try, live on 29 December, 3:33 to 3:46 PM.** Not the score, because the models learned from cats of that morning. Claude checked by eye:
+
+  | "Sat down" | Right | Wrong | Can't tell |
+  |---|---|---|---|
+  | On the floor or sofa | 9 | 0 | 1, no photo of that moment |
+  | On the window perch, behind the blanket | 1 | 3 | 5 |
+
+  - No missed sit in the 5 minutes that were recorded, with one look every 3 seconds checked. One sit was counted twice, because somebody walked past.
+  - Wrong on the perch: one box around two playing cats, or only the back of a cat. The model is 86 to 100% sure there, so a higher cutoff doesn't help.
+  - 6 of the 9 right ones came with a name, all Belly, and that looks right. The other 3 came too fast for 3 pictures.
+  - On the perch Miso was called Belly twice. Belly was on the floor in the same photos. Miso hasn't had the right name yet.
+- **Speed on the camera:** one look takes 0.24 seconds, the slowest of 891 looks 0.60. It was 0.42 on 28 December. Still 30 frames a second.
+- **Solved:** printing an event waited for the SD card, once for 5.7 seconds. Events now only go through the queue in `queue_frames.py`.
 
 ## Later
 
 - **Test scores in Grafana,** with the label version next to each training.
 - **Disk space:** fine for now, 143 GB free. The owner turns the camera off if it ever gets full.
 - Food: only after a cat sat for 2 seconds.
+- **Name training doesn't skip `held_back.txt` yet,** only 28 December. Fix that before a `name-3`, or it learns from the live test.
 - A test on a completely new day, with labels checked by a person.
 
 ## Done
@@ -126,6 +140,7 @@ Updated 29 December 2026, 3:04 PM.
 | Detector version 4, 28 December | Moving cats found: 94 of 136 (version 3: 77). A box within 1 second: 9 of 11 runs (version 3: 7) | On the camera since 28 December. Story in `blurry_cat_report.md` |
 | Detector 4.1, 29 December | Moving cats found: 109 of 136 (version 4: 94, goal: 123). A box within 1 second: 10 of 11 runs (version 4: 9, goal: 11). Other cats: 102 of 109, the same. Photos with a wrong box: 6 of 218 (version 4: 5). One look on the Pi: 0.61 seconds, the same as version 4 side by side | On the camera and the server since 29 December. Two goals are not met, but the owner wants to work on sitting now. **Known problem:** it calls the slippers under the bench by the door a cat (10 validation photos, 67 to 75% sure). Version 4 did that with a slipper on the rug, about 40 times in 1,675 photos of 29 December, and 4.1 doesn't. A few training labels are still boxes on just a tail, and 10 validation photos say "no cat" while a cat's back shows on the rack |
 | Sitting version 3, 29 December | 375 of 420 cats right on a day it never saw | Not on the camera. It helps to label new cats on the server |
+| Sitting version 4 and name version 2, 29 December | Sitting: 393 of 420 cats right (version 3: 375). Names on sitting cats: 41 of 46 (20 December model: 35) | On the camera since 29 December. Not all goals are met, see `sitting-4` and `name-2` above |
 | New folders, 29 December | `edge/` for the Pi, `server/` with one folder per step, and the server runs this repo. The camera saw no difference: 30 frames a second | Live since 29 December, 2:29 PM |
 
 ## Copy this for a new one
