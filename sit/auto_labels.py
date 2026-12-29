@@ -1,12 +1,14 @@
 """Labels new cats without you: what is the cat doing? sit_page.py starts this when new cats come in. For Belly or Miso, see spread_names.py.
 
-The sitting model and Qwen both say sitting, lying down or moving. The same answer = the label.
-On 790 checked cats they agreed on 653, and 639 of those were right (sitting: 134 of 139).
+The sitting model and Qwen both say sitting or moving. The same answer = the label.
+On the 426 cats of 28 December, a day the sitting model never saw: sitting 34 of 36 right, moving 271 of 271.
+Lying down always waits for you: only 28 of 36 were right, because Qwen counts crouching as lying down. Asking Qwen about
+crouching separately made it worse at everything, so it still gets the old question.
 Everything else is "ask" and waits for you on /lying?doubt. Your own answers always win.
 Only training cats. The test cats keep labels by hand, or the models would check their own answers.
 
-Off since 29 December (ALONE = False): Qwen still counts crouching as lying down. Every new cat is "ask" now. The guess of the
-sitting model only decides the order on the page: sitting and lying down first, because those are the ones we need.
+ALONE = False turns it off: then every new cat is "ask". The guess of the sitting model also decides the order on the page:
+sitting and lying down first, because those are the ones we need.
 
     ~/venv/bin/python auto_labels.py     # cat_data/sit/auto.json
 """
@@ -21,7 +23,7 @@ AUTO = cf.SIT / "auto.json"
 POSE = cf.SIT / "runs/pose_v3/all/weights/last.pt"
 KINDS = {"sitting": "yes", "lying_down": "lying", "moving": "moving"}
 SURE = 0.8
-ALONE = False  # True = label new cats without you
+ALONE = True  # True = label new cats without you
 
 
 def scores(model, img):
@@ -30,9 +32,9 @@ def scores(model, img):
 
 
 def doing(p, qwen):
-    """p = the sitting model's scores. Both have to say the same."""
+    """p = the sitting model's scores. Both have to say the same, and it can't be lying down."""
     best = max(p, key=p.get)
-    return KINDS[best] if p[best] >= SURE and KINDS[best] == qwen else "ask"
+    return KINDS[best] if p[best] >= SURE and KINDS[best] == qwen != "lying" else "ask"
 
 
 def main():

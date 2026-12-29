@@ -54,6 +54,7 @@ def look(m, c):
 
 if __name__ == "__main__":
     yours, claude = cf.load("your_sitting.json"), cf.load("claude_pose.json")
+    yours = {i: x["pose"] for i, x in cf.load("auto.json").items() if x["pose"] != "ask"} | yours  # labels by auto_labels.py. Yours win
     known, rest, again = [], [], cf.load("doubt.json")["pose"]
     for c in cf.cats():
         f = cf.SIT / "cut" / f"{c['id']}.jpg"
