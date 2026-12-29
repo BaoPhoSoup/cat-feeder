@@ -1,4 +1,4 @@
-"""Shows how the training runs are going, as plain numbers Prometheus can read. Grafana draws them.
+"""Shows how the training runs are going and what the cats are doing, as plain numbers Prometheus can read. Grafana draws them.
 
 Its name has no "train" in it, because Qwen pauses for every script that does.
 
@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from server import REPO
+from server.grafana.report_events import read_events
 
 RUNS = {"find the cat": str(REPO / "runs/yolo_cats/*/results.csv"),
         "sitting, lying down or moving": "/data/cat_data/sit/runs/*/*/results.csv",
@@ -38,7 +39,7 @@ def read_runs():
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
         ok = self.path == "/metrics"
-        body = read_runs().encode() if ok else b"Go to /metrics\n"
+        body = (read_runs() + "\n".join(read_events()) + "\n").encode() if ok else b"Go to /metrics\n"
         self.send_response(200 if ok else 404)
         self.send_header("Content-Type", "text/plain; version=0.0.4")
         self.send_header("Content-Length", str(len(body)))
