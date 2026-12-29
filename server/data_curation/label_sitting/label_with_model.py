@@ -1,8 +1,8 @@
 """Labels new cats without you: what is the cat doing? label_by_hand.py starts this when new cats come in. For Belly or Miso, see label_same_spot.py.
 
 The sitting model and Qwen both say sitting or moving. The same answer = the label.
-On the 426 cats of 28 December, a day the sitting model never saw: sitting 34 of 36 right, moving 271 of 271.
-Lying down always waits for you: only 28 of 36 were right, because Qwen counts crouching as lying down. Asking Qwen about
+On the cats of 28 December, a day sitting version 4 never saw: sitting 44 of 48 right, moving 284 of 284.
+Lying down always waits: only 29 of 32 were right, because Qwen counts crouching as lying down. Asking Qwen about
 crouching separately made it worse at everything, so it still gets the old question.
 Everything else is "ask" and waits for you on /lying?doubt. Your own answers always win.
 Only training cats. The test cats keep labels by hand, or the models would check their own answers.

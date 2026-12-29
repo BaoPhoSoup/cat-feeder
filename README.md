@@ -14,12 +14,12 @@ edge/                                    runs on the Raspberry Pi
   collect_frames.py                      the camera program, always on: films, runs the models, collects frames
   helpers/
     check_moving_cat.py                  is a cat moving right now? Then 3 frames a second are saved
-    find_events.py                       turns looks into events, like "Miso sat down". Not in use yet
+    find_events.py                       turns looks into events, like "Miso sat down"
     queue_frames.py                      frames wait in memory while the SD card is busy
   models/
-    cat_detector_model.py                is there a cat, and where?         in use
-    name_classifier_model.py             Belly or Miso?                     in use
-    sitting_classifier_model.py          sitting, lying down or moving?     trained, not in use yet
+    cat_detector_model.py                is there a cat, and where?
+    name_classifier_model.py             Belly or Miso? Only asked about a cat that sits
+    sitting_classifier_model.py          sitting, lying down or moving?
   sync/                                  sends frames to the server, frees space, backs up the labels
 
 server/                                  runs on the server. One folder per step, in this order:
@@ -55,7 +55,7 @@ server/                                  runs on the server. One folder per step
 
 versions.toml                            which version of each model is in use. Change it here only
 docs/                                    finished reports
-old/                                     made the first name classifier model, still in use on the camera
+old/                                     made the first name classifier model, not in use anymore
 ```
 
 A file name starts with what it does: `label_with_...` = an AI labels, `label_by_hand` = the owner or Claude does it on a web page.
