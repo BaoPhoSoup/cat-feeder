@@ -4,15 +4,13 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 11:05 AM.
+Updated 29 December 2026, 1:50 PM.
 
 - **On the camera:** detector version 4 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
-- **Being worked on:** `detector-4.1`. It has been training on the server since 10:45 AM and needs the graphics card for about 1 to 2 hours.
-  Don't start anything else on the card. After that: the three detector tests at 50% against version 4, then the owner decides.
-- **The only goal after that:** sitting, lying down or moving, and good labels for it. No more photos of moving cats are needed.
-- **Waiting for the graphics card:** a test of Qwen with the final label rules, on the cats of 28 December. It decides if `sitting-4` can
-  label new cats without the owner. Until then `ALONE = False` in `sit/auto_labels.py`, and `/data/cat_data/sit/qwen_wait` pauses Qwen's
-  old question.
+- **Waiting for the owner:** does detector 4.1 go on the camera? It's tested and better than version 4 on moving cats.
+- **Being worked on:** labels for `sitting-4`. Sitting and moving cats get their label from the sitting model and Qwen since 29 December, 1:40 PM.
+  Lying down cats, and cats where the two disagree, wait for the owner on the label page.
+- **The only goal now:** sitting, lying down or moving, and good labels for it. No more photos of moving cats are needed.
 
 ## Next, to pick from
 
@@ -22,16 +20,19 @@ Updated 29 December 2026, 11:05 AM.
 - **Changes:** only the labels. About 500 hard frames got a label, and the moving cats were checked again. 5,915 training photos instead of 3,086.
 - **Pass mark:** better than version 4 = worth using. The owner's goals = finished.
 
-  | | Version 4 | Goal |
-  |---|---|---|
-  | Runs with a box within 1 second | 9 of 11 | 11 of 11 |
-  | Moving cats found | 94 of 136 | 123 of 136 |
-  | Photos with a wrong box | 5 of 218 | 10 of 218 or fewer |
-  | Other cats found | 102 of 109 | 98 of 109 or more |
-  | One look on the Pi | 0.52 seconds | Faster than the version before |
+  | | Version 4 | Version 4.1 | Goal |
+  |---|---|---|---|
+  | Runs with a box within 1 second | 9 of 11 | 10 of 11 | 11 of 11 |
+  | Moving cats found | 94 of 136 | 109 of 136 | 123 of 136 |
+  | Photos with a wrong box | 5 of 218 | 6 of 218 | 10 of 218 or fewer |
+  | Other cats found | 102 of 109 | 102 of 109 | 98 of 109 or more |
+  | One look on the Pi | 0.52 seconds | not measured, same model size | Faster than the version before |
 
 - **Known problem:** a few training labels are still boxes on just a tail, against our own rule. Nobody has counted them yet.
-- **Status:** training since 29 December, 10:45 AM, on the labels saved as `detector-4.1-labels`. The owner said yes.
+- **Status:** trained and tested on 29 December, on the labels saved as `detector-4.1-labels`.
+- **Result:** 15 more moving cats, and one more run in time. The bad part: one more photo with a wrong box, and two goals are still not met. Of
+  the 6 wrong boxes, 3 are the shadow under the bench by the door, and 3 are a bit too big around a real cat.
+- **Decision:** waiting for the owner.
 
 ### sitting-4: does it know when a cat is sitting?
 
@@ -41,8 +42,18 @@ Updated 29 December 2026, 11:05 AM.
   120 different sitting and lying down poses a day. The label page now takes every new pose, not one photo every 5 minutes.
 - **Who labels a new cat:**
   1. The detector finds the cat.
-  2. The sitting model and Qwen both say what it does. If they agree, that's the label. **Off until Qwen passes its test.**
-  3. The owner only gets the cats where the two disagree, and the names.
+  2. The sitting model and Qwen both say what it does. If both say sitting or both say moving, that's the label.
+  3. The owner gets the lying down cats, the cats where the two disagree, and the names.
+- **Test of step 2,** on the 426 cats of 28 December, with the sitting model at least 80% sure:
+
+  | Both say | Right |
+  |---|---|
+  | Moving | 271 of 271 |
+  | Sitting | 34 of 36 |
+  | Lying down | 28 of 36, so the owner labels these |
+
+  Qwen counts crouching as lying down. A new question with crouching as its own answer made Qwen worse: 275 of 426 right instead of 377. So it
+  keeps the old question. Two weak points: there was no pass mark before this test, and Claude labeled most of the moving cats in it by eye.
 - **Not part of it:** relabeling old cats, or a group for crouching.
 - **Pass mark:** the cat has to stay seated for 2 seconds, so sitting down and jumping up again doesn't count. 27 of 30 real sits in front of
   the camera, and never "sitting" for a cat that lies down or moves. The 2 seconds are from the owner, the other numbers are a proposal.
