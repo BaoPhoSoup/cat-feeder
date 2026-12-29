@@ -20,7 +20,7 @@ runs/
 # Home network addresses, not for GitHub
 SERVER.md
 
-# Address of Qwen at home, read by qwen_pose.py
+# Address of Qwen at home, read by label_with_qwen.py
 qwen_url.txt
 
 # Address of the server, read by edge/sync

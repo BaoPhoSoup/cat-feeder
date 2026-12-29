@@ -61,8 +61,8 @@ These are the same folders and names as on the whiteboard. Photos, labels and tr
 
 Start everything from the project folder:
 
-    uv run edge/collect_frames.py                                # on the Pi
-    python -m server.data_curation.run_data_curation                   # on the server
+    uv run edge/collect_frames.py                       # on the Pi
+    python -m server.data_curation.run_data_curation    # on the server
 
 ## Read more
 
