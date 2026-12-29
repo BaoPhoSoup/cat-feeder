@@ -62,7 +62,7 @@ def prepare(img):
 
 def look(cats):
     """Each cat -> its numbers, and the same for its mirror image. Cats that version 4 doesn't see are dropped."""
-    detector = YOLO("/home/cat/feeder/yolo_cats_v4.pt")
+    detector = YOLO("/home/cat/feeder/yolo_cats_v4_1.pt")
     dino = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", trust_repo=True).eval().cuda()
     kept, numbers = [], []
     for c in cats:
