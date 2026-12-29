@@ -1,7 +1,7 @@
 """Turns answers from the label pages into training folders, and lets new photos join the pages. sit_page.py runs this.
 
-1. New cats: every cat box in cat_data/boxes, at least 150 pixels big, one per pose, at most one photo
-   every 5 minutes, outside the test and validation times.
+1. New cats: every cat box in cat_data/boxes, at least 150 pixels big, one per pose, outside the test and
+   validation times. The test day (28 December) stays as it is, so every version gets the same test.
 2. Folders: cat_data/sit/folders/<training or test>/<belly, miso or no_name>/<sitting, lying_down, crouching, moving or not_sorted>/
    28 December is the test, every other day is for training.
    Only cats that you answered are in there. Moving = on its feet, standing or walking. not_sorted = you said not sitting, but
@@ -20,7 +20,6 @@ import numpy as np
 DATA = Path("/data/cat_data")
 SIT = DATA / "sit"
 SMALLEST = 150  # pixels, longest side of the cat in a photo 2304 pixels wide
-APART = 300  # seconds between two photos on the page, or a day would bring hundreds of cats to tap
 TEST_DAY = "2026-12-28"  # no model learns from this day, from sitting model version 3 on
 SAME = 0.75  # boxes overlapping this much within 30 minutes are the same pose
 NEW = SIT / "new_cats.json"
@@ -56,9 +55,7 @@ def add_new():
     had = len(new)
     for f in sorted((DATA / "boxes").glob("20*/*.json")):
         t = dt.datetime.strptime(f"{f.parent.name} {f.stem.split('_')[1]}", "%Y-%m-%d %H%M%S")
-        if held_back(f.parent.name, t.strftime("%H:%M")):
-            continue
-        if any(0 < abs((t - u).total_seconds()) < APART for u, _ in known):
+        if f.parent.name == TEST_DAY or held_back(f.parent.name, t.strftime("%H:%M")):
             continue
         label = json.loads(f.read_text())
         if label.get("skip") or not (DATA / label["photo"]).exists():
