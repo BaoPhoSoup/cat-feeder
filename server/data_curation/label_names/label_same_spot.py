@@ -6,13 +6,13 @@
 3. Two of your names in one group that don't agree = the whole group gets no name.
 Groups without a name, biggest first, are on http://<server>:8010/?more. One tap there names the whole group.
 
-    ~/venv/bin/python spread_names.py     # cat_data/sit/spread_names.json and cat_data/sit/ask_names.json
+    ~/venv/bin/python -m server.data_curation.label_names.label_same_spot     # cat_data/sit/spread_names.json and cat_data/sit/ask_names.json
 """
 import collections
 import datetime as dt
 import json
 
-import cat_folders as cf
+from server.data_curation.label_sitting import label_queue as cf
 
 SAME, OTHER, GAP = 0.3, 0.1, 30  # boxes overlap this much = same spot, less than this = not touching, seconds
 SURE = 0.4  # same cutoff as the camera
@@ -26,7 +26,7 @@ def seconds(stem):
     return dt.datetime.strptime("2026" + stem[:11], "%Y%m%d_%H%M%S").timestamp()
 
 
-def photos():
+def read_photos():
     """Every photo with a cat -> boxes from 0 to 1. A checked label wins from our own scan. Also the names you gave: (photo, box, name)."""
     boxes, given = {}, []
     for f in cf.DATA.glob("auto/20*/*.json"):
@@ -53,7 +53,7 @@ def photos():
     return {s: b for s, b in boxes.items() if b}, given
 
 
-def groups(boxes):
+def group_by_spot(boxes):
     """(photo, number of the box) -> group."""
     up = {(s, i): (s, i) for s in boxes for i in range(len(boxes[s]))}
 
@@ -77,7 +77,7 @@ def size(c):
     return max((c["box"][2] - c["box"][0]) * 2304, (c["box"][3] - c["box"][1]) * 1296)
 
 
-def frames(c, boxes, group, members):
+def pick_examples(c, boxes, group, members):
     """Other photos of the same stay, spread over time. From each part of the stay the biggest picture of the cat."""
     stem = c["photo"].split("/")[-1][:-4]
     mine = next((group[stem, i] for i, b in enumerate(boxes.get(stem, [])) if cf.overlap(b, c["box"]) >= 0.6), None)
@@ -86,9 +86,9 @@ def frames(c, boxes, group, members):
     return [max(p, key=size) for p in parts if p]
 
 
-def spread():
-    boxes, given = photos()
-    group = groups(boxes)
+def copy_names():
+    boxes, given = read_photos()
+    group = group_by_spot(boxes)
     names = collections.defaultdict(set)
     for stem, box, who in given:
         n = max(range(len(boxes[stem])), key=lambda i: cf.overlap(box, boxes[stem][i]))
@@ -120,11 +120,11 @@ def spread():
         if size(best) >= BIG and len(ask) < MANY:
             stem = best["photo"].split("/")[-1][:-4]
             ask.append({"id": f"more_{stem}_{int(best['box'][0] * 1000)}", **best, "names": len(open_[g])})
-    return out, ask, given, len(group), sum(len(w) > 1 for w in names.values()), lambda c: frames(c, boxes, group, members)
+    return out, ask, given, len(group), sum(len(w) > 1 for w in names.values()), lambda c: pick_examples(c, boxes, group, members)
 
 
 def main():
-    out, ask, given, total, clash, more = spread()
+    out, ask, given, total, clash, more = copy_names()
     old = cf.load("ask_names.json") or []
     mine = cf.load("your_answers.json")
     new = {c["id"] for c in ask}
