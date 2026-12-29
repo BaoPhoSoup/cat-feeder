@@ -63,13 +63,13 @@ The camera uses a 50% cutoff, so test every version with that one. Start the tes
 | Moving cats (of 136) | `server.validate.validate_cat_detector_moving` | 0.5 by itself |
 | Runs with a box within 1 second (of 11) | `server.validate.validate_cat_detector_runs` | 0.5 by itself |
 | Sitting, lying down, moving (28 December) | `server.validate.validate_sitting_classifier`, right after the training | None |
-| Belly or Miso, in 5 parts | `server.validate.validate_name_classifier`, right after the training | None |
+| Belly or Miso (28 December) | `server.validate.validate_name_classifier`, right after the training | None |
 
 ## The two computers
 
 - **Raspberry Pi:** runs the camera and all live models, from `~/Feeder Program` (this repo). It has to work without the server.
 - **Server** (`ssh cat-server` from the Pi): only labels and trains. It runs this same repo, in `~/cat-feeder`.
-- **Update the server:** `git pull` in `~/cat-feeder`, then restart the program that changed. Never edit files there by hand.
+- **Update the server:** `git push cat-server:cat-feeder main:main` from the Pi, then restart the program that changed. Never edit files there by hand.
 
 ## Ask the owner first
 
