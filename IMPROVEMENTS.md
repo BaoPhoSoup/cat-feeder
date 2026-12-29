@@ -4,13 +4,15 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 3:50 PM.
+Updated 29 December 2026, 4:15 PM.
 
 - **On the camera** since 3:33 PM: detector 4.1, sitting version 4 and name version 2. It writes down "Belly sat down" and the other events in
   `~/Pictures/cat_data/events/<day>.jsonl` on the Pi. No food.
 - **On the server:** the same versions, from `~/cat-feeder`. New cats get their labels with sitting version 4 and Qwen.
-- **Next: `events-1`.** The live test runs on 30 December. No model learns from that day, it's in `held_back.txt`.
-- **Waiting for the owner:** where should a sit count? See the first try of `events-1`.
+- **The camera is going to move:** the owner wants it a little above the cats, looking down at them while they sit and look at their food. See
+  `camera-move`. When isn't known yet.
+- **`events-1` isn't finished:** the test with 30 sits still has to happen. 30 December is kept free for it in `held_back.txt`, but the test that
+  counts is the one after the move.
 - **Needs a new yes:** the next camera restart, and food.
 - **The owner doesn't label anymore** (29 December). Claude looks at the cats that the models can't work out, right before a training.
 
@@ -111,19 +113,35 @@ Updated 29 December 2026, 3:50 PM.
   | Does it say "sat down" when no cat sat? | Never |
 
 - The recording of 28 December is only for building it, not for the score.
-- **First try, live on 29 December, 3:33 to 3:46 PM.** Not the score, because the models learned from cats of that morning. Claude checked by eye:
+- **First try, live on 29 December, 3:33 to 4:08 PM.** Not the score, because the models learned from cats of the same day. Claude checked by eye,
+  after 3:46 PM with one photo per event:
 
   | "Sat down" | Right | Wrong | Can't tell |
   |---|---|---|---|
-  | On the floor or sofa | 9 | 0 | 1, no photo of that moment |
+  | On the floor or sofa, until 3:46 PM | 9 | 0 | 1, no photo of that moment |
+  | On the floor or sofa, 3:54 to 4:08 PM | 10 | 0 | 4 |
   | On the window perch, behind the blanket | 1 | 3 | 5 |
 
   - No missed sit in the 5 minutes that were recorded, with one look every 3 seconds checked. One sit was counted twice, because somebody walked past.
   - Wrong on the perch: one box around two playing cats, or only the back of a cat. The model is 86 to 100% sure there, so a higher cutoff doesn't help.
-  - 6 of the 9 right ones came with a name, all Belly, and that looks right. The other 3 came too fast for 3 pictures.
-  - On the perch Miso was called Belly twice. Belly was on the floor in the same photos. Miso hasn't had the right name yet.
+  - 14 of the 19 right ones came with a name, 10 times Belly and 4 times Miso. They look right, but one is too dark to tell. The other 5 came too
+    fast for 3 pictures.
+  - On the perch Miso was called Belly twice. Belly was on the floor in the same photos.
+- **The window perch doesn't count anymore,** the owner decided on 29 December. `PERCH` in `find_events.py`: no events and no names from there. The
+  camera uses it since 4:08 PM.
 - **Speed on the camera:** one look takes 0.24 seconds, the slowest of 891 looks 0.60. It was 0.42 on 28 December. Still 30 frames a second.
 - **Solved:** printing an event waited for the SD card, once for 5.7 seconds. Events now only go through the queue in `queue_frames.py`.
+
+### camera-move: do the models still work from above?
+
+- **Why:** the owner is going to mount the camera a little above the cats. All three models only learned from photos of the current spot, so they will
+  probably do worse there. Nobody has measured how much.
+- **Changes, after the move:** take out `PERCH`, because that corner shows something else then. Collect photos from the new spot, label them the
+  same way as now, and train the models that need it.
+- **First measure, then train:** test the current models on photos from the new spot. That shows which of the three needs new photos.
+- **Not part of it:** food. New groups for what a cat is doing.
+- **Pass mark:** the goals of `events-1`, from the new spot. The owner still has to say yes to this
+- **Status:** waiting for the owner to move the camera
 
 ## Later
 
