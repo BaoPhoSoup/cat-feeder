@@ -2,8 +2,8 @@
 first the ones presort.py guessed (check_belly, check_miso, check_unsure), then any cat_both / cat
 crops nobody has guessed yet.
 
-    uv run sort_cats.py              # every day that still has unsorted crops
-    uv run sort_cats.py 2026-12-20   # one day
+    uv run old/sort_cats.py              # every day that still has unsorted crops
+    uv run old/sort_cats.py 2026-12-20   # one day
 
 Then open http://raspberrypi.local:8001 and press:
     B = Belly    M = Miso    J = junk (not a cat, blurry)    Enter = take the model's guess
@@ -12,7 +12,7 @@ Crops go to crops/<day>/cat_belly, cat_miso or junk. A check_ crop is moved out 
 a cat_both / cat crop is hard-linked (no extra disk space) and stays put so crop_cats.py won't cut it again.
 A crop already in cat_belly, cat_miso or junk is skipped, so it's safe to stop and run again.
 No need for presort.py --done afterwards (it only moves what's left in check_belly / check_miso).
-Stop with Ctrl+C. Next: uv run make_dataset.py, then uv run train_cats.py
+Stop with Ctrl+C. Next: uv run old/make_dataset.py, then uv run old/train_cats.py
 """
 import os
 import sys
@@ -21,7 +21,7 @@ from pathlib import Path
 from flask import Flask, jsonify, send_file
 
 DATA = Path.home() / "Pictures" / "cat_data"
-WHO = Path(__file__).parent / "runs/classify/runs/belly_vs_miso/weights/best.pt"  # from train_cats.py
+WHO = Path(__file__).parents[1] / "runs/classify/runs/belly_vs_miso/weights/best.pt"  # from train_cats.py
 CHECK = ["check_belly", "check_miso", "check_unsure"]  # presort.py's guesses: sorted first
 UNSORTED = ["cat_both", "cat"]
 DONE_IN = ["cat_belly", "cat_miso", "junk"]

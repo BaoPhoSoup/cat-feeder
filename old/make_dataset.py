@@ -1,6 +1,6 @@
 """Build cat_data/dataset/{train,val}/{cat_belly,cat_miso} from the crops, for train_cats.py.
 
-    uv run make_dataset.py
+    uv run old/make_dataset.py
 
 Every 5th minute of each session goes to val (the check set), the rest to train.
 Photos 1 second apart are near-twins, so splitting by minute keeps twins on the same side
