@@ -4,7 +4,7 @@ The Pi sends 3 frames a second to cat_data/burst/<day>/MMDD_HHMMSS_0.jpg, _1 and
 cat_data/photos/<day>/cat/ (or no_cat/) as MMDD_HHMMSS.jpg, so the labeling works as if the Pi had sent only that one.
 Best = the most cats, then: how sure our detector is, the whole cat in the picture, and how clear the cat is.
 One frame is always kept, also when no cat was found: those are the seconds the detector still has to learn.
-server_label.py runs this all the time.
+run_data_curation.py runs this all the time.
 """
 import os
 import time
@@ -13,15 +13,16 @@ from pathlib import Path
 
 import cv2
 
+from server import DETECTOR
+
 DATA = Path(os.environ.get("CAT_DATA", "/data/cat_data"))
-MODEL = Path(__file__).parent / "yolo_cats_v4_1.pt"  # our newest detector. auto_label.py and follow_cat.py use it too
-PER_SECOND = 3  # frames the Pi saves per second (detect_test.py)
+PER_SECOND = 3  # frames the Pi saves per second (collect_frames.py)
 LATE = 180  # seconds: don't wait longer than this for a missing frame
 EDGE = 6  # px: a box this close to the border is a cat that is cut off
 model = None
 
 
-def look(img, boxes):
+def rate_frame(img, boxes):
     """[(sureness, whole cat in the picture, clearness)] for each cat box, at most the 2 surest."""
     h, w = img.shape[:2]
     out = []
@@ -32,8 +33,8 @@ def look(img, boxes):
     return out
 
 
-def best(looks):
-    """Which frame to keep. looks: what look() said about each frame. No cat anywhere: the middle one."""
+def best_frame(looks):
+    """Which frame to keep. looks: what rate_frame() said about each frame. No cat anywhere: the middle one."""
     if not any(looks):
         return len(looks) // 2
     clearest = max(c for cats in looks for _, _, c in cats) or 1
@@ -44,7 +45,7 @@ def best(looks):
     return max(range(len(looks)), key=value)
 
 
-def pick(second, files):
+def keep_best_frame(second, files):
     """Keep one of these frames of the same second. Returns how many were deleted."""
     global model
     day = files[0].parent.name
@@ -61,10 +62,10 @@ def pick(second, files):
         return 0
     if model is None:
         from ultralytics import YOLO
-        model = YOLO(str(MODEL))
+        model = YOLO(str(DETECTOR))
     results = model([img for _, img in good], imgsz=640, conf=0.4, verbose=False)
-    looks = [look(img, list(zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()))) for (_, img), r in zip(good, results)]
-    n = best(looks)
+    looks = [rate_frame(img, list(zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist()))) for (_, img), r in zip(good, results)]
+    n = best_frame(looks)
     folder = DATA / "photos" / day / ("cat" if looks[n] else "no_cat")
     folder.mkdir(parents=True, exist_ok=True)
     good[n][0].rename(folder / f"{second}.jpg")  # first the best one is safe, then the others go
@@ -73,7 +74,7 @@ def pick(second, files):
     return len(files) - 1
 
 
-def run(limit=40):
+def pick_new_frames(limit=40):
     """Handles up to `limit` seconds. Returns how many it did."""
     seconds = defaultdict(list)
     for f in sorted((DATA / "burst").glob("20*/*_[0-9].jpg")):
@@ -83,7 +84,7 @@ def run(limit=40):
     for (_, second), files in sorted(seconds.items()):
         if len(files) < PER_SECOND and time.time() - max(f.stat().st_mtime for f in files) < LATE:
             continue  # the rest may still be on its way
-        gone += pick(second, files)
+        gone += keep_best_frame(second, files)
         done += 1
         if done >= limit:
             break
@@ -93,5 +94,5 @@ def run(limit=40):
 
 
 if __name__ == "__main__":
-    while run():
+    while pick_new_frames():
         pass
