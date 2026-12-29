@@ -26,12 +26,12 @@ def overlap(a, b):
     return w * h / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - w * h)
 
 
-class Watcher:
+class MovingCatCheck:
     def __init__(self, sure=SURE):
         self.sure = sure
         self.looks = deque()  # (time, small gray picture, [(box, score)])
 
-    def moved(self, now, img, cats):
+    def is_moving(self, now, img, cats):
         """img: the frame the detector looked at. cats: [((x1, y1, x2, y2), score)]. True = a cat is moving."""
         scale = WIDTH / img.shape[1]
         gray = cv2.cvtColor(cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
