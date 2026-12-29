@@ -5,6 +5,8 @@ Labels and questions are refreshed about once a minute, also while the camera ru
 the newest photos until the rules can use the ones after them. While you're answering, each answer refreshes them.
 label_nearby_frames.py adds the frames around a moving cat that label_with_yolo.py couldn't work out, checked by Qwen.
 """
+import subprocess
+import sys
 import threading
 import time
 
@@ -13,6 +15,7 @@ from server.data_curation.label_boxes import label_nearby_frames, label_with_yol
 from server.grafana import report_daily_labels
 
 bc = al.bc
+ALSO_RUN = ("data_curation.label_sitting.label_by_hand", "grafana.report_model_runs")  # the sitting and name labels, and the numbers for Grafana
 EVERY = 60  # seconds between refreshes
 IN_USE = 120  # seconds since the last answer = you're probably still answering
 last_used = 0
@@ -83,6 +86,14 @@ def refresh_labels():
         return time.time() - started, len(al.drop_newest(photos)) < len(photos)
 
 
+def keep_running(program):
+    """Starts another program, and starts it again when it stops."""
+    while True:
+        code = subprocess.run([sys.executable, "-m", f"server.{program}"]).returncode
+        print(f"[{program}] ERROR: stopped with code {code}, starting again in 30 seconds", flush=True)
+        time.sleep(30)
+
+
 def curation_loop(too_new):
     waiting, next_refresh, next_log, had = too_new, 0, 0, count_answers()
     while True:
@@ -113,6 +124,8 @@ def curation_loop(too_new):
 
 
 if __name__ == "__main__":
+    for program in ALSO_RUN:
+        threading.Thread(target=keep_running, args=(program,), daemon=True).start()
     al.model, _ = bc.load_models()
     scan_new_photos()
     label_nearby_frames.load()
