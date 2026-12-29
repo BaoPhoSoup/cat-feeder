@@ -16,7 +16,7 @@ dino = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", trust_repo=Tru
 with torch.no_grad():
     pe = dino.interpolate_pos_encoding(torch.zeros(1, 257, 384), 224, 224).clone()
 dino.pos_embed = torch.nn.Parameter(pe); dino.interpolate_pos_encoding = lambda x, w, h: dino.pos_embed
-m = torch.load(cf.SIT / "name_model.pt")
+m = torch.load(cf.SIT / f"name_model_v{tn.VERSION}.pt")
 
 class Name(torch.nn.Module):
     def __init__(s):
@@ -29,7 +29,7 @@ class Name(torch.nn.Module):
         for b in s.d.blocks: x = b(x)
         return torch.sigmoid(s.l(s.d.norm(x)[:, 0]))
 net = Name().eval()
-cats = [c for c in json.loads((cf.SIT / "name_scores_v1.json").read_text())]
+cats = [c for c in json.loads((cf.SIT / f"name_scores_v{tn.VERSION}.json").read_text())]
 random.Random(1).shuffle(cats)
 pick = [c for w in ("belly", "miso") for c in [c for c in cats if c["who"] == w][:12]]
 rows = []

@@ -14,6 +14,7 @@ edge/                                    runs on the Raspberry Pi
   collect_frames.py                      the camera program, always on: films, runs the models, collects frames
   helpers/
     check_moving_cat.py                  is a cat moving right now? Then 3 frames a second are saved
+    find_events.py                       turns looks into events, like "Miso sat down". Not in use yet
     queue_frames.py                      frames wait in memory while the SD card is busy
   models/
     cat_detector_model.py                is there a cat, and where?         in use
@@ -49,6 +50,7 @@ server/                                  runs on the server. One folder per step
     validate_cat_detector_runs.py        sees a running cat within 1 second
     validate_sitting_classifier.py
     validate_name_classifier.py
+    validate_events.py                   plays a recording: which events come out?
   grafana/                               numbers for the graphs
 
 versions.toml                            which version of each model is in use. Change it here only
