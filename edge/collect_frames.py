@@ -286,14 +286,14 @@ def start_recording():
     return redirect("/")
 
 
-threading.Thread(target=camera_loop, daemon=True).start()
-threading.Thread(target=find_cats_loop, daemon=True).start()
-threading.Thread(target=name_cats_loop, daemon=True).start()
-threading.Thread(target=save_frames_loop, daemon=True).start()
 queue_frames.start()
 pretend_feeder.start()
 send_events.start()
 send_events.happened("camera started")
+threading.Thread(target=camera_loop, daemon=True).start()
+threading.Thread(target=find_cats_loop, daemon=True).start()
+threading.Thread(target=name_cats_loop, daemon=True).start()
+threading.Thread(target=save_frames_loop, daemon=True).start()
 threading.Thread(target=status_loop, daemon=True).start()
 print(f"Saving {CAT} frames every second" if CAT else
       f"Saving 1 frame a second around a moving cat, else 1 every {IDLE_EVERY}s", flush=True)
