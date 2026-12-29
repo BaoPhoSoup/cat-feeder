@@ -1,8 +1,8 @@
-"""Draw a box around every cat, in your browser. The labels train BOTH models (see make_box_dataset.py).
+"""Draw a box around every cat, in your browser. The labels train BOTH models (see train/prepare_training_photos.py).
 
-    uv run box_cats.py                # every in-focus photo, one per 20 seconds
-    uv run box_cats.py 2026-12-26     # one day
-    uv run box_cats.py --every 60     # fewer near-twins: at most one photo per 60 seconds
+    python -m server.data_curation.label_boxes.label_by_hand                # every in-focus photo, one per 20 seconds
+    python -m server.data_curation.label_boxes.label_by_hand 2026-12-26     # one day
+    python -m server.data_curation.label_boxes.label_by_hand --every 60     # fewer near-twins: at most one photo per 60 seconds
 
 Then open http://raspberrypi.local:8002. The Pi draws draft boxes first (about 10 seconds per photo), you fix them:
     drag on empty space = new box      drag a box = move it      drag a corner = resize it
@@ -14,7 +14,7 @@ Only a tail or a small piece showing? Press S to skip the photo. Don't box it an
 No cat? Remove any wrong boxes and press Enter: empty photos are useful too.
 
 Labels go to cat_data/boxes/<day>/<photo>.json (position 0-1 of the photo). Safe to stop and run again,
-and it can run while detect_test.py is saving photos: new ones are picked up by themselves.
+and it can run while collect_frames.py is saving photos: new ones are picked up by themselves.
 """
 import argparse
 import functools
@@ -28,18 +28,19 @@ import cv2
 import numpy as np
 from flask import Flask, abort, jsonify, request, send_file
 
-HERE = Path(__file__).parent
+from server import REPO
+
 DATA = Path(os.environ.get("CAT_DATA", Path.home() / "Pictures" / "cat_data"))
-WHO = HERE / "runs/classify/runs/belly_vs_miso/weights/best.pt"  # from train_cats.py
-IN_FOCUS_FROM = "2026-12-25/1225_2003"  # detect_test.py got autofocus here; older photos are blurry
-BATCHES_FROM = "2026-12-28/1228_1418"  # detect_test.py saves 1 frame a second around a moving cat since then: scan them all
+WHO = REPO / "runs/classify/runs/belly_vs_miso/weights/best.pt"  # from train_cats.py
+IN_FOCUS_FROM = "2026-12-25/1225_2003"  # collect_frames.py got autofocus here; older photos are blurry
+BATCHES_FROM = "2026-12-28/1228_1418"  # collect_frames.py saves 1 frame a second around a moving cat since then: scan them all
 ONE_CAT = {"cat_belly": "belly", "cat_miso": "miso"}  # folders where only that cat was in the room
-SURE = 0.8  # below this a draft box is "cat", not a name (same as detect_test.py)
+SURE = 0.8  # below this a draft box is "cat", not a name (same as collect_frames.py)
 MIN_SIDE = 120  # px: smaller cats are too far away to name
 
 photos = []  # photos to label, oldest first
 drafts = {}  # photo -> draft boxes, made ahead of time by draft_loop
-why = {}  # photo -> why auto_label.py is asking about it
+why = {}  # photo -> why label_with_yolo.py is asking about it
 app = Flask(__name__)
 
 
@@ -90,7 +91,7 @@ def find_photos(only_day=None, every=20):
     return found
 
 
-def tiles(img):
+def cut_tiles(img):
     """12 overlapping 640 px pieces: far-away cats stay big enough for YOLO to find."""
     h, w = img.shape[:2]
     if h < 640 or w < 640:
@@ -100,7 +101,7 @@ def tiles(img):
             yield x, y, img[y:y + 640, x:x + 640]
 
 
-def same_cat(a, b):
+def is_same_cat(a, b):
     """Two boxes mostly on top of each other (or one inside the other)."""
     w = min(a[2], b[2]) - max(a[0], b[0])
     h = min(a[3], b[3]) - max(a[1], b[1])
@@ -116,12 +117,12 @@ def make_draft(model, who, photo):
     h, w = img.shape[:2]
     found = []
     # The whole photo finds close cats, the tiles find far ones. Whole-photo boxes win: tiles can cut a cat in two.
-    for x, y, part, size in [(0, 0, img, 1280)] + [(x, y, t, 640) for x, y, t in tiles(img)]:
+    for x, y, part, size in [(0, 0, img, 1280)] + [(x, y, t, 640) for x, y, t in cut_tiles(img)]:
         r = model(part, classes=[15], imgsz=size, conf=0.25, verbose=False)[0].boxes  # 15 = cat
         new = sorted(zip(r.conf.tolist(), r.xyxy.int().tolist()), reverse=True)
         for _, (x1, y1, x2, y2) in new:
             box = (x1 + x, y1 + y, x2 + x, y2 + y)
-            if not any(same_cat(box, f) for f in found):
+            if not any(is_same_cat(box, f) for f in found):
                 found.append(tuple(int(v) for v in box))
     out = []
     for x1, y1, x2, y2 in found:
@@ -142,7 +143,7 @@ def load_yolo(file):
 
 def load_models():
     from ultralytics import YOLO
-    return YOLO(str(HERE / "yolo26s.pt")), YOLO(str(WHO)) if WHO.exists() else None
+    return YOLO(str(REPO / "weights/yolo26s.pt")), YOLO(str(WHO)) if WHO.exists() else None
 
 
 def draft_loop(only_day, every):
@@ -170,12 +171,12 @@ def get_photo(day, stem):
 
 
 @app.route("/")
-def page():
+def show_page():
     return PAGE
 
 
 @app.route("/list")
-def listing():
+def list_photos():
     has_label, rows = labelled(), []
     for p in photos:
         day = p.parent.parent.name
@@ -186,7 +187,7 @@ def listing():
 
 
 @app.route("/img/<day>/<stem>")
-def img(day, stem):
+def send_photo(day, stem):
     return send_file(get_photo(day, stem))
 
 
@@ -221,7 +222,7 @@ def write_label(p, boxes, skip):
 
 
 @app.route("/save/<day>/<stem>", methods=["POST"])
-def save(day, stem):
+def save_label(day, stem):
     data = request.get_json()
     write_label(get_photo(day, stem), check_boxes(data["boxes"]), bool(data["skip"]))
     return "ok"

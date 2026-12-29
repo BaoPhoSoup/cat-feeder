@@ -1,6 +1,6 @@
 """The 4x4 page (/grid): 16 "is this box right?" questions at once, in the order the photos were taken.
 
-auto_label.py adds it to the label page. Questions where you may have to find a cat yourself stay on the normal page.
+label_with_yolo.py adds it to the label page. Questions where you may have to find a cat yourself stay on the normal page.
 """
 import bisect
 import re
@@ -13,7 +13,7 @@ NEAR = 4  # frames to play before and after
 NEAR_TIME = 25  # seconds: further away isn't the same moment
 
 
-def setup(al):
+def add_grid_page(al):
     bc = al.bc
 
     def zoom_on(boxes):
@@ -27,12 +27,12 @@ def setup(al):
         """A weak hint of a cat outside the boxes: you need the whole photo for that one."""
         w, h = al.scans[p]["size"]
         px = [[b["x1"] * w, b["y1"] * h, b["x2"] * w, b["y2"] * h] for b in boxes]
-        return any(all(al.overlap(hint, b) < 0.3 and not bc.same_cat(hint, b) for b in px) for hint in al.scans[p]["hints"])
+        return any(all(al.overlap(hint, b) < 0.3 and not bc.is_same_cat(hint, b) for b in px) for hint in al.scans[p]["hints"])
 
     def frames_near(p):
         photos = bc.photos_of(p.parent.parent)
-        i, t = bisect.bisect_left(photos, p.stem, key=lambda q: q.stem), al.when(p)
-        return [[q.stem, round(al.when(q) - t)] for q in photos[max(i - NEAR, 0):i + NEAR + 1] if abs(al.when(q) - t) <= NEAR_TIME]
+        i, t = bisect.bisect_left(photos, p.stem, key=lambda q: q.stem), al.time_of(p)
+        return [[q.stem, round(al.time_of(q) - t)] for q in photos[max(i - NEAR, 0):i + NEAR + 1] if abs(al.time_of(q) - t) <= NEAR_TIME]
 
     @bc.app.route("/grid")
     def grid_page():
@@ -42,7 +42,7 @@ def setup(al):
     def grid_questions():
         with al.lock:
             rows, other = [], 0
-            for p in sorted(bc.why, key=al.when):
+            for p in sorted(bc.why, key=al.time_of):
                 boxes = bc.drafts.get(p)
                 if boxes and any(w in bc.why[p] for w in GRID_WHY) and not maybe_more(p, boxes):
                     rows.append({"day": p.parent.parent.name, "name": p.stem, "boxes": boxes, "zoom": zoom_on(boxes),
