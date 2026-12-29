@@ -88,6 +88,7 @@ The camera uses a 50% cutoff, so test every version with that one. Start the tes
 - Train on the times in `/data/cat_data/tests/held_back.txt` or on recordings in `runs/`. They are only for testing.
 - Test on frames around a moving cat that `pick_frames.py` chose. Version 3 helped to pick them, so its score would look too good.
 - Fill in an answer on a label page for a cat without a label. It gets saved without anyone looking at it.
+- Send the owner a pile of cats to label. Look at them yourself, as `sitting-4` in `IMPROVEMENTS.md` explains.
 - Say "the camera can do this" when it only worked on saved photos.
 
 ## What the labels mean

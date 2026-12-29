@@ -4,15 +4,15 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 2:40 PM.
+Updated 29 December 2026, 3:04 PM.
 
 - **On the camera:** detector version 4.1 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
 - **On the server:** everything runs from `~/cat-feeder`, with detector 4.1. The label service also starts the label page and the Grafana numbers,
   and starts them again when they stop.
 - **Order the owner said yes to on 29 December:** automatic labels, then `sitting-4` and `name-2`, then the camera, then `events-1`. Food comes later.
-- **Waiting for the owner:** the cats that are probably sitting or lying down, and the name questions, both on the label page. Then both models
-  can train.
+- **Waiting for the owner:** the decision on `sitting-4` and `name-2`. Both are trained and tested, see their results below.
 - **Needs a new yes:** restarting the camera, and new models on it.
+- **The owner doesn't label anymore** (29 December). Claude looks at the cats that the models can't work out, right before a training.
 
 ## Next, to pick from
 
@@ -25,7 +25,9 @@ Updated 29 December 2026, 2:40 PM.
 - **Who labels a new cat:**
   1. The detector finds the cat.
   2. The sitting model and Qwen both say what it does. If both say sitting or both say moving, that's the label.
-  3. The owner gets the lying down cats, the cats where the two disagree, and the names.
+  3. Claude looks at the lying down cats and the cats where the two disagree, marked `"by": "claude"`. The owner's answers always win.
+     How: mix in about 60 cats that the owner labeled, without looking at those answers, and count how many match. Use only the groups that
+     are right about 9 out of 10 times. A cat that's hard to tell is set aside, never guessed.
 - **Test of step 2,** on the 426 cats of 28 December, with the sitting model at least 80% sure:
 
   | Both say | Right |
@@ -47,15 +49,31 @@ Updated 29 December 2026, 2:40 PM.
   | Does it find the moving cats? | 287 of 302 | Not worse |
 
   Worth using = more sitting cats found, and not more than 12 wrong.
-- **After the training:** test the automatic labels again. If lying down reaches 34 of 36 too, the owner stops getting those.
+- **Claude's labels, checked on 118 cats of the owner:** lying down 16 of 18 right, moving 5 of 5, sitting 25 of 32. Sitting is only used when Qwen
+  says sitting too: 21 of 24. That rule was chosen after seeing the numbers. From 422 new cats: 16 sitting, 17 lying down, 85 moving, 304 set aside.
+- **Learned from:** 241 sitting, 137 lying down and 791 moving cats. Version 3 had none from 29 December.
+- **Result,** 393 of 420 right, version 3 had 375:
+
+  | Question | Version 3 | Version 4 | Goal | Met? |
+  |---|---|---|---|---|
+  | Does it find the sitting cats? | 49 of 62 | 56 of 62 | 56 of 62 | Yes |
+  | Does it say "sitting" when the cat isn't? | 12 of 358 | 10 of 358 | 4 at most | No |
+  | Does it find the lying down cats? | 39 of 56 | 39 of 56 | 50 of 56 | No |
+  | Does it find the moving cats? | 287 of 302 | 298 of 302 | Not worse | Yes |
+
+  Better than version 3, but not finished. 7 of the 10 wrong ones are lying down cats, mostly seen from behind. It also says "sitting" for 44 of the
+  288 cats that are left out of the test, like crouching ones. A test on single photos doesn't show what the 2 seconds rule filters out.
+- **Automatic labels tested again with version 4:** moving 284 of 284, sitting 44 of 48, lying down 29 of 32. So lying down doesn't become automatic.
+- **Decision:** by the owner
 - **Labels of version 3, checked on 29 December:** no photo is in both training and test, and the closest two are 34 minutes apart. The owner
   labeled every sitting and lying down cat. Most moving cats (432 of 500) were labeled by Claude by eye.
 
 ### name-2: is it Belly or Miso?
 
 - **Why:** the camera still uses the model of 20 December. On 28 December it named only 35 of 46 sitting cats right.
-- **Changes:** names from 29 December, and 28 December becomes the test day, like for the sitting model. Names only come from the owner: one tap names a
-  whole stay. The model doesn't name cats for its own training, because it would learn its own mistakes.
+- **Changes:** names from 29 December, and 28 December becomes the test day, like for the sitting model. The model doesn't name cats for its own
+  training, because it would learn its own mistakes. Claude named 82 stays of 29 December by eye, in `claude_names.json`. On stays that the owner
+  had named, 33 of 34 matched. The owner's names always win, and Claude never names cats on the test day.
 - **Goals,** on 28 December. A stay counts with 3 pictures or more, and gets a name when the average is at least 80% sure. "Now" is version 1's
   way of training without 28 December, because the real version 1 learned from that day:
 
@@ -65,6 +83,16 @@ Updated 29 December 2026, 2:40 PM.
   | How many stays get a name? | 100 of 195 | 115 of 195 | 140 of 195 |
   | Is that name right? | 86 of 100 | 113 of 115 | 98 of 100 |
 
+- **Result:**
+
+  | Question | 20 December model | Now | Version 2 | Goal | Met? |
+  |---|---|---|---|---|---|
+  | Right name for a sitting cat, one picture? | 35 of 46 | 40 of 46 | 41 of 46 | 44 of 46 | No |
+  | How many stays get a name? | 100 of 195 | 115 of 195 | 109 of 195 | 140 of 195 | No |
+  | Is that name right? | 86 of 100 | 113 of 115 | 107 of 109 | 98 of 100 | Yes |
+
+  Clearly better than the model on the camera, but not better than "Now". One more day of names hardly helped.
+- **Decision:** by the owner
 - **On the Pi:** about 0.4 seconds per cat, so it only runs on a cat that sits. A cat that isn't sitting shows as "cat", without a name.
 
 ### events-1: can it say "Miso sat down"?
