@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 
 DATA = Path(os.environ.get("CAT_DATA", "/data/cat_data"))
-MODEL = Path(__file__).parent / "yolo_cats_v4.pt"  # our newest detector. auto_label.py and follow_cat.py use it too
+MODEL = Path(__file__).parent / "yolo_cats_v4_1.pt"  # our newest detector. auto_label.py and follow_cat.py use it too
 PER_SECOND = 3  # frames the Pi saves per second (detect_test.py)
 LATE = 180  # seconds: don't wait longer than this for a missing frame
 EDGE = 6  # px: a box this close to the border is a cat that is cut off
