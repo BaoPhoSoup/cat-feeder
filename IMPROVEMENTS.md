@@ -4,10 +4,11 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 10:45 AM.
+Updated 29 December 2026, 10:50 AM.
 
 - **On the camera:** detector version 4 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
-- **Being worked on:** nothing. The owner picks the next one from the list below.
+- **Being worked on:** `detector-4.1`. It has been training on the server since 10:45 AM and needs the graphics card for about 1 to 2 hours.
+  Don't start anything else on the card. After that: the three detector tests at 50% against version 4, then the owner decides.
 
 ## Next, to pick from
 
@@ -26,7 +27,7 @@ Updated 29 December 2026, 10:45 AM.
   | One look on the Pi | 0.52 seconds | Faster than the version before |
 
 - **Known problem:** a few training labels are still boxes on just a tail, against our own rule. Nobody has counted them yet.
-- **Status:** labels saved as `detector-4.1-labels`. The training was stopped and starts again when the owner says so.
+- **Status:** training since 29 December, 10:45 AM, on the labels saved as `detector-4.1-labels`. The owner said yes.
 
 ### sitting-4: does it know when a cat is sitting?
 
