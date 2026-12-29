@@ -1,0 +1,65 @@
+# Improvements
+
+One improvement at a time. `AGENTS.md` explains the steps.
+
+## Right now
+
+Updated 29 December 2026, 10:45 AM.
+
+- **On the camera:** detector version 4 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
+- **Being worked on:** nothing. The owner picks the next one from the list below.
+
+## Next, to pick from
+
+### detector-4.1: does it find more moving cats?
+
+- **Why:** version 4 misses 42 of 136 moving cats, mostly small ones half hidden at the bar chairs and dark ones on the sofa.
+- **Changes:** only the labels. About 500 hard frames got a label, and the moving cats were checked again. 5,915 training photos instead of 3,086.
+- **Pass mark:** a box within 1 second in 11 of 11 runs (version 4: 9), more than 94 of 136 moving cats, and wrong boxes in no more than 5 of 218 photos.
+- **Status:** labels saved as `detector-4.1-labels`. The training was stopped and starts again when the owner says so.
+
+### sitting-4: does it know when a cat is sitting?
+
+- **Why:** version 3 found 49 of 62 sitting cats on 28 December and said "sitting" for 12 of 358 cats that weren't.
+- **Changes:** more sitting cats from new days.
+- **Pass mark (proposal):** 27 of 30 real sits in front of the camera, and never "sitting" for a cat that lies down or moves.
+- **Open questions for the owner:**
+  - Does a cat with its bottom down and its head bent down, like when it's washing, count as sitting? 30 labels depend on it.
+  - Does crouching get its own group? There are only 16 so far, so version 3 left them out.
+
+### scores-in-grafana: can we see in one place if a new version is better?
+
+- **Why:** Grafana shows the training, but not the test scores or which labels a run used.
+- **Changes:** `sit/run_numbers.py` also provides the test scores of each version and the name of its label version. Then one new Grafana page.
+- **Pass mark:** for every version from now on, Grafana shows its test scores and its label version, without copying numbers by hand.
+
+### server-from-git: does the server always run the code that is in Git?
+
+- **Why:** files are copied by hand now, so the server and this repo can drift apart.
+- **Changes:** the server gets its code from this repo instead of from copies.
+- **Pass mark:** one command updates the server, and `git status` there shows no changes.
+
+## Later
+
+- Food drops only when a cat sits.
+- A new name model on the camera. Version 1 named 154 of 163 sitting cats right on saved photos and needs about 0.4 seconds per cat on the Pi.
+- A test on a completely new day, with labels checked by a person.
+
+## Done
+
+| Improvement | Result | Decision |
+|---|---|---|
+| Detector version 4, 28 December | Moving cats found: 94 of 136 (version 3: 77). A box within 1 second: 9 of 11 runs (version 3: 7) | On the camera since 28 December. Story in `blurry_cat_report.md` |
+| Sitting version 3, 29 December | 375 of 420 cats right on a day it never saw | Not on the camera |
+
+## Copy this for a new one
+
+    ### name-of-the-improvement: the question it answers?
+
+    - **Why:** what goes wrong now, with a number
+    - **Changes:** which code and which labels
+    - **Not part of it:**
+    - **Pass mark:** set before the test
+    - **Status:**
+    - **Result:** the good and the bad
+    - **Decision:** by the owner
