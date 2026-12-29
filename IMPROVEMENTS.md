@@ -4,11 +4,15 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 10:50 AM.
+Updated 29 December 2026, 11:05 AM.
 
 - **On the camera:** detector version 4 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
 - **Being worked on:** `detector-4.1`. It has been training on the server since 10:45 AM and needs the graphics card for about 1 to 2 hours.
   Don't start anything else on the card. After that: the three detector tests at 50% against version 4, then the owner decides.
+- **The only goal after that:** sitting, lying down or moving, and good labels for it. No more photos of moving cats are needed.
+- **Waiting for the graphics card:** a test of Qwen with the final label rules, on the cats of 28 December. It decides if `sitting-4` can
+  label new cats without the owner. Until then `ALONE = False` in `sit/auto_labels.py`, and `/data/cat_data/sit/qwen_wait` pauses Qwen's
+  old question.
 
 ## Next, to pick from
 
@@ -31,40 +35,37 @@ Updated 29 December 2026, 10:50 AM.
 
 ### sitting-4: does it know when a cat is sitting?
 
-- **Why:** version 3 found 49 of 62 sitting cats on 28 December and said "sitting" for 12 of 358 cats that weren't.
-- **Changes:** more sitting and lying down cats from new days. The old photos are used up: they hold only about 32 more. The label page
-  takes a new pose right away instead of one photo every 5 minutes, and skips cats that version 3 is sure are moving.
+- **Why:** version 3 found 49 of 62 sitting cats on 28 December and said "sitting" for 12 of 358 cats that weren't. It mostly misses cats
+  that are small, half hidden or cut off, often on the sofa.
+- **Changes:** more sitting and lying down cats from new days. There are plenty of photos (16,000 to 20,000 a day), but only about 110 to 120
+  different sitting and lying down poses a day. The label page now takes every new pose, not one photo every 5 minutes.
+- **Who labels a new cat:**
+  1. The detector finds the cat.
+  2. The sitting model and Qwen both say what it does. If they agree, that's the label. **Off until Qwen passes its test.**
+  3. The owner only gets the cats where the two disagree, and the names.
 - **Not part of it:** relabeling old cats, or a group for crouching.
-- **Pass mark (proposal):** 27 of 30 real sits in front of the camera, and never "sitting" for a cat that lies down or moves.
+- **Pass mark:** the cat has to stay seated for 2 seconds, so sitting down and jumping up again doesn't count. 27 of 30 real sits in front of
+  the camera, and never "sitting" for a cat that lies down or moves. The 2 seconds are from the owner, the other numbers are a proposal.
+- **Labels of version 3, checked on 29 December:** no photo is in both training and test, and the closest two are 34 minutes apart. The owner
+  labeled every sitting and lying down cat. Most moving cats (432 of 500) were labeled by Claude by eye.
 
-### events-1: what did each cat do, and when?
+### repo-structure: can someone find the right file without asking?
 
-- **Why:** the models look at single photos. The feeder needs moments, like "Miso sat down at 6:02 PM".
-- **Events:** arrived, sat down, lay down, got up, left. Each has the time, the cat's name if we know it, and how sure the models are.
-- **Rules:** only a change makes an event. A new state has to hold for a few looks, so one wrong photo does nothing. If the models aren't
-  sure, like with a crouching cat, nothing changes.
-- **Changes:** one small program, first on saved recordings and then on the Pi. The Pi keeps the events, so it works without the server.
-  The server gets a copy for Grafana.
-- **Not part of it:** food, and new models. "Arrived" and "left" only need the detector. "Sat down" uses sitting version 3 until 4 is ready.
-- **Pass mark (proposal):** on a recording it never saw, 9 of 10 events are right, and there is no "sat down" when no cat sat down.
-- **Open question for the owner:** how long does a cat have to sit before it counts?
-
-### scores-in-grafana: can we see in one place if a new version is better?
-
-- **Why:** Grafana shows the training, but not the test scores or which labels a run used.
-- **Changes:** `sit/run_numbers.py` also provides the test scores of each version and the name of its label version. Then one new Grafana page.
-- **Pass mark:** for every version from now on, Grafana shows its test scores and its label version, without copying numbers by hand.
-
-### server-from-git: does the server always run the code that is in Git?
-
-- **Why:** files are copied by hand now, so the server and this repo drift apart. `~/feeder` on the server is still a Git copy from
-  20 December with an old `detect_test.py`, and `server.sh train` trains on the test photos.
-- **Changes:** the server gets its code from this repo instead of from copies. `server.sh train` gets fixed or removed.
+- **Changes:** `edge/` for the Pi, `server/` with one folder per step of the training, `docs/` for the reports, `old/` for the first name
+  model. The server then runs this repo instead of copies, and `server.sh train`, which trains on the test photos, gets fixed or removed.
 - **Pass mark:** one command updates the server, and `git status` there shows no changes.
+- **Status:** being prepared on the branch `repo-structure`. The owner said yes in the detector chat. It goes live after the detector-4.1 test.
+  Until then, don't move or rename code files.
 
 ## Later
 
-- Food: the feeder listens for one event, "sat down".
+The owner parked the first two on 29 December. Sitting comes first.
+
+- **Events:** moments instead of single photos, like "Miso sat down at 6:02 PM". The full plan is in Git, in commit `2f3e188`.
+- **Test scores in Grafana,** with the label version next to each training.
+- **Disk space:** the server has 143 GB free and gets 10 to 13 GB of photos a day, so it's full in about 11 to 14 days. Photos are never
+  deleted there, so it needs a bigger disk or smaller files before that.
+- Food: only after a cat sat for 2 seconds.
 - A new name model on the camera. Version 1 named 154 of 163 sitting cats right on saved photos and needs about 0.4 seconds per cat on the Pi.
 - A test on a completely new day, with labels checked by a person.
 
