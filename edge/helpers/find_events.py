@@ -7,7 +7,7 @@ from helpers.check_moving_cat import overlap
 
 SURE = 0.8  # a look less sure than this says nothing about what the cat is doing
 HOLD, LOOKS = 2, 3  # seconds and looks. The owner chose 2 seconds: sitting down and jumping up again doesn't count
-PAUSE = 4  # seconds without seeing the cat: start counting again. If another cat showed up meanwhile, it walked there
+PAUSE = 4  # seconds without seeing the cat: start counting again, and ask for the name again. If another cat showed up meanwhile, it walked there
 SAME_SPOT = 0.3  # boxes overlapping this much = the same cat
 ARRIVED, GONE = 2, 60  # looks before a new cat counts, and seconds without it before it left
 NAME_SURE, PICTURES = 0.8, 3  # the average of this many pictures has to be this sure, or the cat gets no name
@@ -34,7 +34,7 @@ class CatEvents:
                 cat = {"looks": 0, "first": now, "here": False, "doing": None, "maybe": None, "belly": []}
                 self.cats.append(cat)
             if now - cat.get("seen", now) > PAUSE:
-                cat["maybe"] = None
+                cat.update(maybe=None, belly=[])
             cat.update(box=box, seen=now, looks=cat["looks"] + 1)
             if belly is not None:
                 cat["belly"].append(belly)

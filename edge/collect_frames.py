@@ -4,6 +4,7 @@
 
 Around a moving cat it saves 3 frames a second (helpers/check_moving_cat.py decides that), otherwise one every 20 seconds.
 The sync scripts then send the photos to the server, where data curation starts.
+What the cats do, like "Miso sat down", goes into events/<day>.jsonl (helpers/find_events.py decides that).
 """
 import json
 import logging
@@ -21,8 +22,9 @@ from libcamera import controls
 from picamera2 import Picamera2
 
 from helpers import queue_frames
-from helpers.check_moving_cat import MovingCatCheck
-from models import cat_detector_model, name_classifier_model
+from helpers.check_moving_cat import MovingCatCheck, overlap
+from helpers.find_events import SAME_SPOT, CatEvents
+from models import cat_detector_model, name_classifier_model, sitting_classifier_model
 
 cam = Picamera2()
 cam.configure(cam.create_video_configuration(main={"size": (2304 , 1296), "format": "RGB888"}))
@@ -35,6 +37,7 @@ LOOK_EVERY = 1  # seconds between looks when nothing changes in the picture. Whe
 CHANGED = 16  # brightness steps (0-255) a pixel must change to count
 SPOT = 120  # changed pixels next to each other, in a picture 461 pixels wide, that count as "something moved"
 RUNS = SAVE_TO.with_name("runs")  # test recordings: every frame, whatever the detector says. Never train on these
+EVENTS = SAVE_TO.with_name("events")  # one file per day, one line per event
 RECORD_FOR = 5 * 60  # seconds. Open /record in the browser to start one. It stops by itself
 CAT = sys.argv[1] if len(sys.argv) > 1 else None  # e.g. "cat_miso": only that cat is in the room
 BEFORE = 5  # seconds to go back when a cat starts moving. These frames are kept in memory until then
@@ -51,6 +54,8 @@ moved_at = 0  # when the picture last changed
 record_until = 0  # a test recording runs until this time
 boxes = []  # newest cat boxes: (x1, y1, x2, y2, label)
 moving_at = 0  # when a cat was last seen moving
+to_name = queue.Queue()  # the newest picture of a sitting cat without a name, one at a time: (box, picture)
+named = queue.Queue()  # answers of the name model: (box, how sure it is Belly)
 stats = {"frames": 0, "cats": 0, "served": 0, "detects": 0, "saved": 0, "batches": 0}
 
 
@@ -149,10 +154,42 @@ def save_frames_loop():
             time.sleep(1)
 
 
+def name_cats_loop():
+    """The name model is slow, so it has its own thread and the detector doesn't wait for it."""
+    while True:
+        box, cat = to_name.get()
+        try:
+            named.put((box, name_classifier_model.belly_score(cat)))
+        except Exception as e:
+            print(f"[name] ERROR: {e!r}", flush=True)
+        to_name.task_done()
+
+
+def follow_cats(events, img, at, found):
+    """What is each cat doing, and who is it? Writes down the new events and gives the boxes with their labels."""
+    names = [named.get() for _ in range(named.qsize())]
+    seen, pictures = [], {}
+    for box in found:
+        cat = sitting_classifier_model.cut_out_cat(img, *box)
+        pictures[box] = cat, sitting_classifier_model.classify_pose(cat)
+        seen.append((box, pictures[box][1], next((belly for spot, belly in names if overlap(spot, box) >= SAME_SPOT), None)))
+    for e in events.look(at, seen):
+        print(f"[event] {e['cat'] or 'a cat'} {e['event']}", flush=True)
+        queue_frames.add(EVENTS / time.strftime("%Y-%m-%d.jsonl", time.localtime(at)), (json.dumps(e) + "\n").encode())
+    labels = []
+    for c in [c for c in events.cats if c["seen"] == at]:
+        cat, says = pictures[c["box"]]
+        doing, name = max(says, key=says.get), events.name(c)
+        labels.append((*c["box"], f"{name or 'cat'} {doing.replace('_', ' ')} {says[doing]:.0%}"))
+        if doing == "sitting" and not name and not to_name.unfinished_tasks:
+            to_name.put((c["box"], cat))
+    return labels
+
+
 def find_cats_loop():
     """Runs YOLO on the newest frame: right away when something moved, else every LOOK_EVERY seconds."""
     global boxes, moving_at
-    watcher = MovingCatCheck()
+    watcher, events = MovingCatCheck(), CatEvents()
     while True:
         if raw is None:
             time.sleep(0.1)
@@ -162,8 +199,7 @@ def find_cats_loop():
         try:
             (img, at), moved = raw, moved_at
             r = cat_detector_model.find_cats(img)
-            boxes = [(*b, name_classifier_model.name_cat(r.orig_img, *b, c))
-                     for b, c in zip(r.boxes.xyxy.int().tolist(), r.boxes.conf.tolist())]
+            boxes = follow_cats(events, r.orig_img, at, [tuple(b) for b in r.boxes.xyxy.int().tolist()])
             stats["cats"] = len(boxes)
             stats["detects"] += 1
             if at < record_until:
@@ -245,6 +281,7 @@ def start_recording():
 
 threading.Thread(target=camera_loop, daemon=True).start()
 threading.Thread(target=find_cats_loop, daemon=True).start()
+threading.Thread(target=name_cats_loop, daemon=True).start()
 threading.Thread(target=save_frames_loop, daemon=True).start()
 queue_frames.start()
 threading.Thread(target=status_loop, daemon=True).start()
