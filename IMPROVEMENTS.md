@@ -4,35 +4,16 @@ One improvement at a time. `AGENTS.md` explains the steps.
 
 ## Right now
 
-Updated 29 December 2026, 1:50 PM.
+Updated 29 December 2026, 1:55 PM.
 
-- **On the camera:** detector version 4 with a 50% cutoff, and the old name model from 20 December. No sitting model yet.
-- **Waiting for the owner:** does detector 4.1 go on the camera? It's tested and better than version 4 on moving cats.
+- **On the camera:** detector version 4.1 with a 50% cutoff since 29 December, 1:41 PM, and the old name model from 20 December. No sitting model yet.
+- **On the server:** picking frames, automatic boxes and following the cat use 4.1 too, since 1:42 PM. The setting is `MODEL` in
+  `pick_frames.py`.
 - **Being worked on:** labels for `sitting-4`. Sitting and moving cats get their label from the sitting model and Qwen since 29 December, 1:40 PM.
   Lying down cats, and cats where the two disagree, wait for the owner on the label page.
 - **The only goal now:** sitting, lying down or moving, and good labels for it. No more photos of moving cats are needed.
 
 ## Next, to pick from
-
-### detector-4.1: does it find more moving cats?
-
-- **Why:** version 4 misses 42 of 136 moving cats, mostly small ones half hidden at the bar chairs and dark ones on the sofa.
-- **Changes:** only the labels. About 500 hard frames got a label, and the moving cats were checked again. 5,915 training photos instead of 3,086.
-- **Pass mark:** better than version 4 = worth using. The owner's goals = finished.
-
-  | | Version 4 | Version 4.1 | Goal |
-  |---|---|---|---|
-  | Runs with a box within 1 second | 9 of 11 | 10 of 11 | 11 of 11 |
-  | Moving cats found | 94 of 136 | 109 of 136 | 123 of 136 |
-  | Photos with a wrong box | 5 of 218 | 6 of 218 | 10 of 218 or fewer |
-  | Other cats found | 102 of 109 | 102 of 109 | 98 of 109 or more |
-  | One look on the Pi | 0.52 seconds | not measured, same model size | Faster than the version before |
-
-- **Known problem:** a few training labels are still boxes on just a tail, against our own rule. Nobody has counted them yet.
-- **Status:** trained and tested on 29 December, on the labels saved as `detector-4.1-labels`.
-- **Result:** 15 more moving cats, and one more run in time. The bad part: one more photo with a wrong box, and two goals are still not met. Of
-  the 6 wrong boxes, 3 are the shadow under the bench by the door, and 3 are a bit too big around a real cat.
-- **Decision:** waiting for the owner.
 
 ### sitting-4: does it know when a cat is sitting?
 
@@ -84,6 +65,7 @@ The owner parked the first two on 29 December. Sitting comes first.
 | Improvement | Result | Decision |
 |---|---|---|
 | Detector version 4, 28 December | Moving cats found: 94 of 136 (version 3: 77). A box within 1 second: 9 of 11 runs (version 3: 7) | On the camera since 28 December. Story in `blurry_cat_report.md` |
+| Detector 4.1, 29 December | Moving cats found: 109 of 136 (version 4: 94, goal: 123). A box within 1 second: 10 of 11 runs (version 4: 9, goal: 11). Other cats: 102 of 109, the same. Photos with a wrong box: 6 of 218 (version 4: 5). One look on the Pi: 0.61 seconds, the same as version 4 side by side | On the camera and the server since 29 December. Two goals are not met, but the owner wants to work on sitting now. A few training labels are still boxes on just a tail |
 | Sitting version 3, 29 December | 375 of 420 cats right on a day it never saw | Not on the camera |
 
 ## Copy this for a new one

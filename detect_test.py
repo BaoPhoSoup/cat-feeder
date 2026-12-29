@@ -21,7 +21,7 @@ cam = Picamera2()
 cam.configure(cam.create_video_configuration(main={"size": (2304 , 1296), "format": "RGB888"}))
 cam.start()
 cam.set_controls({"AfMode": controls.AfModeEnum.Continuous})  # keep refocusing; without this the picture is blurry
-model = YOLO("yolo_cats_v4_ncnn_model", task="detect")  # yolo_cats_v4.pt in a format that is about 2.5x faster on the Pi and finds the same cats.
+model = YOLO("yolo_cats_v4_1_ncnn_model", task="detect")  # yolo_cats_v4_1.pt in a format that is about 2.5x faster on the Pi and finds the same cats.
 # After a new training: YOLO("yolo_cats_v5.pt").export(format="ncnn", imgsz=(384, 640))
 CAT_CLASS = next(k for k, name in model.names.items() if name == "cat")  # 0 in ours, 15 in yolo26s
 MIN_CONF = 0.5 if len(model.names) == 1 else 0.1  # ours is surer of real cats, so a higher cutoff removes wrong boxes
