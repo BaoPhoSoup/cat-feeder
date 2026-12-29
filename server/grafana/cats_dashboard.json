@@ -199,8 +199,12 @@
       "mode": "absolute",
       "steps": [
        {
-        "color": "#0aac23",
+        "color": "#8a8a8a",
         "value": null
+       },
+       {
+        "color": "#0aac23",
+        "value": 0
        },
        {
         "color": "#dc3c3d",
@@ -229,8 +233,8 @@
   {
    "id": 4,
    "type": "stat",
-   "title": "Is a cat there that we can't name?",
-   "description": "",
+   "title": "Cats without a name",
+   "description": "Cats that are there right now, but the camera can't tell who.",
    "datasource": {
     "type": "prometheus",
     "uid": "${source}"
@@ -249,7 +253,7 @@
       "uid": "${source}"
      },
      "expr": "cat_here_without_name",
-     "legendFormat": "Cats without a name",
+     "legendFormat": "Right now",
      "instant": true,
      "range": false
     }
