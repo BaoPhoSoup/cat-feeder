@@ -1,10 +1,10 @@
-"""Turn the boxes from box_cats.py into training data for both models.
+"""Turn the boxes from label_by_hand.py into training data for both models.
 
-    uv run make_box_dataset.py --held-back        # the normal way, see below
-    uv run make_box_dataset.py                    # newest labelled day = check set, the rest = training
-    uv run make_box_dataset.py --val 2026-12-27   # pick the check day yourself
-    uv run make_box_dataset.py --val 2026-12-26 --from 07:00   # check on that day from 7:00, train on everything before
-    uv run make_box_dataset.py --practice         # only one day so far: check on its last quarter (score looks too good)
+    python -m server.train.prepare_training_photos --held-back        # the normal way, see below
+    python -m server.train.prepare_training_photos                    # newest labelled day = check set, the rest = training
+    python -m server.train.prepare_training_photos --val 2026-12-27   # pick the check day yourself
+    python -m server.train.prepare_training_photos --val 2026-12-26 --from 07:00   # check on that day from 7:00, train on everything before
+    python -m server.train.prepare_training_photos --practice         # only one day so far: check on its last quarter (score looks too good)
 
 Makes:
   cat_data/yolo_cat/     YOLO that finds cats: every box is just "cat"
@@ -13,7 +13,7 @@ Makes:
   cat_data/yolo_sit/     crops for the sitting model (only boxes you checked for sitting, at least 120 px)
 A whole day is kept for checking: photos seconds apart are near-twins, so mixing them makes the score look too good.
 The normal way makes three groups by time, listed in cat_data/tests/held_back.txt (day, from, to, group):
-  test = left out completely, only score_yolo.py uses them     validation = decides when training stops     the rest = training
+  test = left out completely, only validate/validate_cat_detector.py uses them     validation = decides when training stops     the rest = training
 Photos are shrunk to 640 px wide once and kept in cat_data/small/: training uses that size anyway, and it opens them 15x faster.
 """
 import argparse
@@ -84,7 +84,7 @@ def split_of(day, stem):
     return "val" if day == val and (not split_day or minute(stem) >= cut) else "train"
 
 
-def small(label):
+def shrink(label):
     """The photo at 640 px wide, made the same way YOLO does it. Made once, then reused."""
     day, stem, d = label
     out = DATA / "small" / day / f"{stem}.jpg"
@@ -98,10 +98,10 @@ def small(label):
 
 
 with ThreadPoolExecutor(4) as pool:
-    list(pool.map(small, labels))
+    list(pool.map(shrink, labels))
 
 
-def build(name, classes):
+def build_dataset(name, classes):
     out = DATA / name
     shutil.rmtree(out, ignore_errors=True)
     count = {"train": [0, 0, 0], "val": [0, 0, 0]}  # photos, boxes, photos without a cat
@@ -126,8 +126,8 @@ def build(name, classes):
         print(f"{name:10s} {split:5s}: {n} photos, {boxes} boxes, {empty} without a cat")
 
 
-build("yolo_cat", ["cat"])
-build("yolo_names", ["belly", "miso"])
+build_dataset("yolo_cat", ["cat"])
+build_dataset("yolo_names", ["belly", "miso"])
 
 for name in ("yolo_who", "yolo_sit"):
     shutil.rmtree(DATA / name, ignore_errors=True)
