@@ -1,4 +1,4 @@
-"""Labels new cats without you: what is the cat doing? sit_page.py starts this when new cats come in. For Belly or Miso, see spread_names.py.
+"""Labels new cats without you: what is the cat doing? label_by_hand.py starts this when new cats come in. For Belly or Miso, see label_same_spot.py.
 
 The sitting model and Qwen both say sitting or moving. The same answer = the label.
 On the 426 cats of 28 December, a day the sitting model never saw: sitting 34 of 36 right, moving 271 of 271.
@@ -10,28 +10,28 @@ Only training cats. The test cats keep labels by hand, or the models would check
 ALONE = False turns it off: then every new cat is "ask". The guess of the sitting model also decides the order on the page:
 sitting and lying down first, because those are the ones we need.
 
-    ~/venv/bin/python auto_labels.py     # cat_data/sit/auto.json
+    ~/venv/bin/python -m server.data_curation.label_sitting.label_with_model     # cat_data/sit/auto.json
 """
 import json
 import os
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  # before torch: only opening the graphics card already pauses Qwen
 
-import cat_folders as cf
+from server import SITTING
+from server.data_curation.label_sitting import label_queue as cf
 
 AUTO = cf.SIT / "auto.json"
-POSE = cf.SIT / "runs/pose_v3/all/weights/last.pt"
 KINDS = {"sitting": "yes", "lying_down": "lying", "moving": "moving"}
 SURE = 0.8
 ALONE = True  # True = label new cats without you
 
 
-def scores(model, img):
+def score_poses(model, img):
     p = model(img, imgsz=224, device="cpu", verbose=False)[0].probs.data.tolist()
     return {model.names[i].removeprefix("cat_"): v for i, v in enumerate(p)}
 
 
-def doing(p, qwen):
+def agree_on_pose(p, qwen):
     """p = the sitting model's scores. Both have to say the same, and it can't be lying down."""
     best = max(p, key=p.get)
     return KINDS[best] if p[best] >= SURE and KINDS[best] == qwen != "lying" else "ask"
@@ -40,15 +40,15 @@ def doing(p, qwen):
 def main():
     yours, qwen, auto = cf.load("your_sitting.json"), cf.load("qwen_pose.json"), cf.load("auto.json")
     left = [c for c in cf.cats() if c["group"] == "training" and c["id"] not in auto and c["id"] not in yours and (c["id"] in qwen or not ALONE)]
-    if not left or not POSE.exists():
+    if not left or not SITTING.exists():
         return
     import torch
     from ultralytics import YOLO
     torch.set_num_threads(2)
-    pose = YOLO(POSE)
+    pose = YOLO(str(SITTING))
     for c in left:
-        p = scores(pose, cf.whole_cat(cf.picture(c), c["box"], 224))
-        auto[c["id"]] = {"pose": doing(p, qwen[c["id"]]) if ALONE else "ask", "moving": round(p["moving"], 2)}
+        p = score_poses(pose, cf.cut_out_cat(cf.load_picture(c), c["box"], 224))
+        auto[c["id"]] = {"pose": agree_on_pose(p, qwen[c["id"]]) if ALONE else "ask", "moving": round(p["moving"], 2)}
         tmp = AUTO.with_suffix(".tmp")
         tmp.write_text(json.dumps(auto, indent=1))
         tmp.replace(AUTO)

@@ -1,6 +1,6 @@
 """Asks Qwen (the AI on the other computer) what each cat on the pages is doing: sitting, lying or standing.
 
-Its words go to cat_data/sit/qwen_pose.json. They are only suggestions: your own answer always wins. sit_page.py runs this.
+Its words go to cat_data/sit/qwen_pose.json. They are only suggestions: your own answer always wins. label_by_hand.py runs this.
 """
 import base64
 import json
@@ -10,19 +10,19 @@ from pathlib import Path
 
 import cv2
 
-import cat_folders
+from server.data_curation.label_sitting import label_queue
 
 QWEN = Path(__file__).with_name("qwen_url.txt").read_text().strip()  # address of the chat page of Qwen, not in Git
-SAID = cat_folders.SIT / "qwen_pose.json"
-WAIT = cat_folders.SIT / "qwen_wait"  # while this file exists, Qwen is left free for other work
+SAID = label_queue.SIT / "qwen_pose.json"
+WAIT = label_queue.SIT / "qwen_wait"  # while this file exists, Qwen is left free for other work
 QUESTION = ("Security camera crop of a brown tabby cat. What is the cat doing? sitting = upright, bottom on the floor, front legs straight, "
             "chest up. lying = belly on or close to the floor: stretched out, curled up, or crouched with the paws tucked under or the front "
             "legs bent. standing = on all four legs, also walking. Answer with one word: sitting, standing, lying or unclear.")
 WORDS = {"sitting": "yes", "lying": "lying", "standing": "moving", "unclear": "unsure"}  # Qwen's word -> the answer on the pages
 
 
-def ask(c):
-    img = cat_folders.picture(c)
+def ask_qwen(c):
+    img = label_queue.load_picture(c)
     h, w = img.shape[:2]
     x1, y1, x2, y2 = c["box"][0] * w, c["box"][1] * h, c["box"][2] * w, c["box"][3] * h
     m = 0.12 * max(x2 - x1, y2 - y1) + 20
@@ -38,17 +38,17 @@ def ask(c):
     return WORDS[json.load(r)["choices"][0]["message"]["content"].strip().lower().strip(".")]
 
 
-def loop():
+def ask_loop():
     """Goes through the cats that Qwen hasn't seen yet. If it doesn't answer, wait and try again."""
     while True:
         said = json.loads(SAID.read_text()) if SAID.exists() else {}
-        for c in cat_folders.cats():
+        for c in label_queue.cats():
             if c["id"] in said:
                 continue
             while WAIT.exists():
                 time.sleep(20)
             try:
-                said[c["id"]] = ask(c)
+                said[c["id"]] = ask_qwen(c)
             except (OSError, KeyError, ValueError) as e:
                 print(f"[qwen] {c['id']}: {e!r}"[:150], flush=True)
                 time.sleep(30)
