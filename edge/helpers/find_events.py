@@ -11,13 +11,7 @@ PAUSE = 4  # seconds without seeing the cat: start counting again, and ask for t
 SAME_SPOT = 0.3  # boxes overlapping this much = the same cat
 ARRIVED, GONE = 2, 60  # looks before a new cat counts, and seconds without it before it left
 NAME_SURE, PICTURES = 0.8, 3  # the average of this many pictures has to be this sure, or the cat gets no name
-PERCH = 340, 400  # pixels: the window perch is the top left corner of the picture, up to here. Take this out when the camera moves
 SAYS = {"sitting": "sat down", "lying_down": "lay down", "moving": "got up"}
-
-
-def on_perch(box):
-    """The owner wants no events from there (29 December): half behind a blanket, only 1 of 9 "sat down" was clearly right."""
-    return (box[0] + box[2]) / 2 < PERCH[0] and (box[1] + box[3]) / 2 < PERCH[1]
 
 
 class CatEvents:
@@ -29,8 +23,6 @@ class CatEvents:
         events = []
 
         def add(cat, what, since, sure=None):
-            if on_perch(cat["box"]):
-                return
             events.append({"n": int(now * 1000) + len(events), "event": what, "time": since, "noticed": now, "cat": self.name(cat),
                            "sure": sure, "box": [int(v) for v in cat["box"]]})
         free = list(self.cats)

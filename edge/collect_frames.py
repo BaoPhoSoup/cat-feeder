@@ -23,7 +23,7 @@ from picamera2 import Picamera2
 
 from helpers import queue_frames
 from helpers.check_moving_cat import MovingCatCheck, overlap
-from helpers.find_events import SAME_SPOT, CatEvents, on_perch
+from helpers.find_events import SAME_SPOT, CatEvents
 from models import cat_detector_model, name_classifier_model, sitting_classifier_model
 
 cam = Picamera2()
@@ -32,6 +32,7 @@ cam.start()
 cam.set_controls({"AfMode": controls.AfModeEnum.Continuous})  # keep refocusing; without this the picture is blurry
 SAVE_TO = Path.home() / "Pictures" / "cat_data" / "photos"  # one folder per day
 BURST = SAVE_TO.with_name("burst")  # frames around a moving cat. The server keeps the best one of each second (pick_frames.py)
+COLLECT_UNTIL = "2026-12-29"  # the last day it saves photos. The owner has enough until the camera has its new mount. Video, events and /record go on
 PER_SECOND = 3  # frames a second around a moving cat
 LOOK_EVERY = 1  # seconds between looks when nothing changes in the picture. When something changes, it looks right away
 CHANGED = 16  # brightness steps (0-255) a pixel must change to count
@@ -146,6 +147,8 @@ def save_frames_loop():
             else:
                 todo = list(recent)[-1:] if time.time() - last_save >= IDLE_EVERY else []
             in_batch = moving
+            if time.strftime("%Y-%m-%d") > COLLECT_UNTIL:
+                continue
             for f in todo:
                 write_frame(*f[:4], moving)
                 f[4], last_save = True, f[0]
@@ -181,7 +184,7 @@ def follow_cats(events, img, at, found):
         cat, says = pictures[c["box"]]
         doing, name = max(says, key=says.get), events.name(c)
         labels.append((*c["box"], f"{name or 'cat'} {doing.replace('_', ' ')} {says[doing]:.0%}"))
-        if doing == "sitting" and not name and not on_perch(c["box"]) and not to_name.unfinished_tasks:
+        if doing == "sitting" and not name and not to_name.unfinished_tasks:
             to_name.put((c["box"], cat))
     return labels
 
