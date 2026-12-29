@@ -19,3 +19,6 @@ runs/
 
 # Home network addresses, not for GitHub
 SERVER.md
+
+# Address of Qwen at home, read by sit/qwen_pose.py
+qwen_url.txt
