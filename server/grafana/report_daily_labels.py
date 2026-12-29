@@ -1,6 +1,6 @@
-"""One line per day about the training loop, in cat_data/loop_log.csv. server_label.py refreshes it every hour.
+"""One line per day about the training loop, in cat_data/loop_log.csv. run_data_curation.py refreshes it every hour.
 
-    python track_loop.py        # refresh it now and show it
+    python -m server.grafana.report_daily_labels        # refresh it now and show it
 
 frames = saved by the camera     moving cats = batches: runs of frames one second apart     in batches = frames in them
 script / you / claude = who labelled     no cat = labelled frames without a cat     left out = skipped, not used
@@ -23,7 +23,7 @@ def seconds(stem):
     return int(stem[5:7]) * 3600 + int(stem[7:9]) * 60 + int(stem[9:11])
 
 
-def row(day):
+def count_day(day):
     times, size = [], 0
     for folder in (DATA / "photos" / day).iterdir():
         for f in os.scandir(folder) if folder.is_dir() else []:
@@ -48,12 +48,12 @@ def row(day):
     return out
 
 
-def write():
+def write_csv():
     """Older days hardly change, but their labels can, so every day is counted again."""
     old = {r["day"]: r for r in csv.DictReader(LOG.open())} if LOG.exists() else {}
     today, rows = time.strftime("%Y-%m-%d"), []
     for folder in sorted((DATA / "photos").glob("20*")):
-        r = row(folder.name)
+        r = count_day(folder.name)
         r["free GB"] = round(shutil.disk_usage(DATA).free / 1e9) if r["day"] == today else old.get(r["day"], {}).get("free GB", "")
         rows.append(r)
     tmp = LOG.with_suffix(".tmp")
@@ -66,6 +66,6 @@ def write():
 
 
 if __name__ == "__main__":
-    rows = write()
+    rows = write_csv()
     for r in [dict(zip(COLUMNS, COLUMNS)), *rows]:
         print("  ".join(str(r[c]).rjust(max(len(c), 6)) for c in COLUMNS))

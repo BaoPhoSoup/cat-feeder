@@ -2,7 +2,7 @@
 
 Its name has no "train" in it, because Qwen pauses for every script that does.
 
-    python3 run_numbers.py     # then open http://<server>:9110/metrics
+    python3 -m server.grafana.report_model_runs     # then open http://<server>:9110/metrics
 """
 import csv
 import glob
@@ -10,14 +10,16 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RUNS = {"find the cat": "/home/cat/feeder/runs/yolo_cats/*/results.csv",
+from server import REPO
+
+RUNS = {"find the cat": str(REPO / "runs/yolo_cats/*/results.csv"),
         "sitting, lying down or moving": "/data/cat_data/sit/runs/*/*/results.csv",
         "Belly or Miso": "/data/cat_data/sit/runs_names/*/results.csv"}
 SHOW = 24 * 3600  # a run stays on the page for a day after its last round
 SCORES = {"metrics/precision(B)": "precision", "metrics/recall(B)": "recall", "metrics/mAP50(B)": "mAP50"}
 
 
-def numbers():
+def read_runs():
     out = []
     for model, where in RUNS.items():
         for f in map(Path, glob.glob(where)):
@@ -36,7 +38,7 @@ def numbers():
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
         ok = self.path == "/metrics"
-        body = numbers().encode() if ok else b"Go to /metrics\n"
+        body = read_runs().encode() if ok else b"Go to /metrics\n"
         self.send_response(200 if ok else 404)
         self.send_header("Content-Type", "text/plain; version=0.0.4")
         self.send_header("Content-Length", str(len(body)))
