@@ -23,7 +23,7 @@ from picamera2 import Picamera2
 
 from helpers import queue_frames
 from helpers.check_moving_cat import MovingCatCheck, overlap
-from helpers.find_events import SAME_SPOT, CatEvents
+from helpers.find_events import SAME_SPOT, CatEvents, on_perch
 from models import cat_detector_model, name_classifier_model, sitting_classifier_model
 
 cam = Picamera2()
@@ -181,7 +181,7 @@ def follow_cats(events, img, at, found):
         cat, says = pictures[c["box"]]
         doing, name = max(says, key=says.get), events.name(c)
         labels.append((*c["box"], f"{name or 'cat'} {doing.replace('_', ' ')} {says[doing]:.0%}"))
-        if doing == "sitting" and not name and not to_name.unfinished_tasks:
+        if doing == "sitting" and not name and not on_perch(c["box"]) and not to_name.unfinished_tasks:
             to_name.put((c["box"], cat))
     return labels
 
