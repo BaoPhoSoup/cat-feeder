@@ -91,10 +91,16 @@ The camera uses a 50% cutoff, so test every version with that one.
 ## What the labels mean
 
 - **Box a cat** when its head or at least half of it shows. Blurry is fine if you can tell it's a cat. Skip photos with only a tail.
-- **Sitting:** upright, head higher than the torso, front legs mostly straight.
-- **Lying down:** fully down on its belly.
-- **Crouching:** low, but not fully down. It has its own label.
+
+What a cat is doing has three groups. The owner made this final on 29 December 2026: don't add a group and don't ask to relabel old cats.
+
+- **Sitting:** upright, front legs mostly straight.
+- **Lying down:** the belly is on the floor.
 - **Moving:** on its feet. Standing still counts too, because one photo can't show speed.
+- **Left out:** crouching, when the belly doesn't touch the floor. It has a button on the label page, but no model trains on it.
+
+And for the names:
+
 - The owner's names for the cats are right, also when a model disagrees.
 
 ## Easy to get wrong

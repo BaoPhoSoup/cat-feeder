@@ -32,11 +32,22 @@ Updated 29 December 2026, 10:50 AM.
 ### sitting-4: does it know when a cat is sitting?
 
 - **Why:** version 3 found 49 of 62 sitting cats on 28 December and said "sitting" for 12 of 358 cats that weren't.
-- **Changes:** more sitting cats from new days.
+- **Changes:** more sitting and lying down cats from new days. The old photos are used up: they hold only about 32 more. The label page
+  takes a new pose right away instead of one photo every 5 minutes, and skips cats that version 3 is sure are moving.
+- **Not part of it:** relabeling old cats, or a group for crouching.
 - **Pass mark (proposal):** 27 of 30 real sits in front of the camera, and never "sitting" for a cat that lies down or moves.
-- **Open questions for the owner:**
-  - Does a cat with its bottom down and its head bent down, like when it's washing, count as sitting? 30 labels depend on it.
-  - Does crouching get its own group? There are only 16 so far, so version 3 left them out.
+
+### events-1: what did each cat do, and when?
+
+- **Why:** the models look at single photos. The feeder needs moments, like "Miso sat down at 6:02 PM".
+- **Events:** arrived, sat down, lay down, got up, left. Each has the time, the cat's name if we know it, and how sure the models are.
+- **Rules:** only a change makes an event. A new state has to hold for a few looks, so one wrong photo does nothing. If the models aren't
+  sure, like with a crouching cat, nothing changes.
+- **Changes:** one small program, first on saved recordings and then on the Pi. The Pi keeps the events, so it works without the server.
+  The server gets a copy for Grafana.
+- **Not part of it:** food, and new models. "Arrived" and "left" only need the detector. "Sat down" uses sitting version 3 until 4 is ready.
+- **Pass mark (proposal):** on a recording it never saw, 9 of 10 events are right, and there is no "sat down" when no cat sat down.
+- **Open question for the owner:** how long does a cat have to sit before it counts?
 
 ### scores-in-grafana: can we see in one place if a new version is better?
 
@@ -53,7 +64,7 @@ Updated 29 December 2026, 10:50 AM.
 
 ## Later
 
-- Food drops only when a cat sits.
+- Food: the feeder listens for one event, "sat down".
 - A new name model on the camera. Version 1 named 154 of 163 sitting cats right on saved photos and needs about 0.4 seconds per cat on the Pi.
 - A test on a completely new day, with labels checked by a person.
 
