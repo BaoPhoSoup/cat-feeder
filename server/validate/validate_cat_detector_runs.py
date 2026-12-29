@@ -1,5 +1,5 @@
 """The 11 times a cat came into view in the ball session: when would each version have boxed it? Same moments as the camera's own looks, nearest saved photo.
-    nice ~/venv/bin/python runs11.py 3 4"""
+    nice ~/venv/bin/python -m server.validate.validate_cat_detector_runs 3 4"""
 import json,os,sys,time
 os.environ["CUDA_VISIBLE_DEVICES"]="-1"
 from pathlib import Path
@@ -13,7 +13,7 @@ perch=lambda b:(b[2]<420 and b[3]<420) or (b[0]<20 and b[2]<80) or (1640<(b[0]+b
 S=["15:57:51","15:58:11","15:58:16","15:58:27","15:58:53","15:58:58","15:59:03","16:00:05","16:00:46","16:02:19","16:02:29"]
 start=[next(w["t"] for w in W if h(w["t"]).startswith(s) and any(b[4]>=.25 and not perch(b) for b in w["boxes"])) for s in S]
 CUT=float(os.environ.get("CUT",".5"))
-M={v:YOLO(f"/home/cat/feeder/yolo_cats_v{v}.pt") for v in sys.argv[1:]}
+M={v:YOLO(f"weights/yolo_cats_v{v}.pt") for v in sys.argv[1:]}
 tiles=[]; good={v:0 for v in M}; good["live"]=0
 for a in start:
     lk=[x for x in L if a-.35<=x["frame"]<=a+3]
