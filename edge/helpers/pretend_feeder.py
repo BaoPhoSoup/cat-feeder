@@ -2,7 +2,6 @@
 
 A cat gets a portion when it sat down, we know who it is, and it's its turn. The real motor later goes where "food" is published.
 """
-import json
 import queue
 import threading
 import time
@@ -51,8 +50,8 @@ class Feeder:
 
 
 def feeder_loop():
-    before = [json.loads(line) for f in sorted(send_events.FOLDER.glob("20*.jsonl"))[-2:] for line in f.read_text().splitlines()]
-    feeder = Feeder(before)
+    yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 24 * 3600))
+    feeder = Feeder(send_events.read_events(yesterday))
     while True:
         try:
             decisions = feeder.hear(heard.get(timeout=1), time.time())

@@ -1,12 +1,13 @@
-"""Every event goes out from here. publish() never waits.
+"""Every event goes out from here. publish() never waits, and nothing in here waits for the SD card.
 
-1. Right away, from memory, to what listens on the Pi (listeners). It works without Wi-Fi and doesn't wait for the SD card.
-2. Into events/<day>.jsonl. A thread sends that file line by line to the broker on the server, and remembers how far it got.
-   Server off? It goes on later where it stopped. A line can arrive twice, so the database counts each number n once.
+1. Right away, from memory, to what listens on the Pi (listeners) and to the broker on the server. Server off? They wait in line.
+2. Into events/<day>.jsonl. After a restart the events that weren't sent yet come from there. An event can arrive twice, so the database counts
+   each number n once.
 
 The login for the broker is in ~/cat_events/mqtt.json. Without that file nothing is sent, and the events wait on the Pi.
 """
 import json
+import queue
 import threading
 import time
 from pathlib import Path
@@ -16,10 +17,11 @@ import paho.mqtt.client as mqtt
 from helpers import queue_frames
 
 FOLDER = Path.home() / "Pictures" / "cat_data" / "events"  # one file per day, one line per event
-SENT = FOLDER / "sent.json"  # how far the sender got: which day, and how many bytes of that file
+SENT = FOLDER / "sent.txt"  # the number of the last event that the broker has
 LOGIN = Path.home() / "cat_events" / "mqtt.json"  # host, port, user and password
 TOPIC = "cats/events"
 listeners = []  # functions that get every event right away. They have to be quick
+to_send = queue.Queue()  # events waiting for the broker
 lock = threading.Lock()
 last_n = 0
 
@@ -30,9 +32,10 @@ def publish(event):
     with lock:  # the numbers in the file have to go up
         last_n = max(last_n + 1, int(time.time() * 1000))
         event = {"n": last_n, **event}
+        to_send.put(event)
+        for tell in listeners:
+            tell(event)
         queue_frames.add(FOLDER / time.strftime("%Y-%m-%d.jsonl"), (json.dumps(event) + "\n").encode())
-    for tell in listeners:
-        tell(event)
 
 
 def happened(what, **more):
@@ -40,50 +43,50 @@ def happened(what, **more):
     publish({"event": what, "time": time.time(), "noticed": time.time(), **more})
 
 
-def next_lines(day, at):
-    """What isn't sent yet: whole lines only, and where they end."""
-    days = sorted(f.stem for f in FOLDER.glob("20*.jsonl") if f.stem >= day)
-    for d in days:
-        with open(FOLDER / f"{d}.jsonl", "rb") as f:
-            f.seek(at if d == day else 0)
-            lines = [line for line in f if line.endswith(b"\n")]
-            if lines:
-                return d, lines
-    return day, []
-
-
-def send_loop():
-    login = json.loads(LOGIN.read_text())
-    broker = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sends {TOPIC}")
-    broker.username_pw_set(login["user"], login["password"])
-    broker.connect_async(login["host"], login["port"], keepalive=20)
-    broker.loop_start()  # connects, and connects again when the server was away
-    day, at = json.loads(SENT.read_text()) if SENT.exists() else ("", 0)
-    while True:
-        time.sleep(0.1)
+def read_events(from_day=""):
+    """The events in the files. After a power cut a line can be broken, and that one is skipped."""
+    events = []
+    for line in [line for f in sorted(FOLDER.glob("20*.jsonl")) if f.stem >= from_day for line in f.read_text(errors="replace").splitlines()]:
         try:
-            new_day, lines = next_lines(day, at)
-            if not lines or not broker.is_connected():
-                continue
-            if new_day != day:
-                day, at = new_day, 0
-            for line in lines:
-                sent = broker.publish(TOPIC, line, qos=1)
-                if sent.rc:  # the connection just broke: try this line again later
-                    break
-                while not sent.is_published():  # until the broker says it has it
-                    time.sleep(0.005)
-                at += len(line)
-            tmp = SENT.with_suffix(".tmp")
-            tmp.write_text(json.dumps([day, at]))
-            tmp.replace(SENT)
-        except Exception as e:
-            print(f"[events] ERROR: {e!r}", flush=True)
-            time.sleep(5)
+            events.append(json.loads(line))
+        except ValueError:
+            pass
+    return events
+
+
+def not_sent_yet():
+    """The events from before the restart that the broker doesn't have."""
+    text = SENT.read_text(errors="replace") if SENT.exists() else ""
+    last = int(text) if text.isdigit() else 0
+    first_day = time.strftime("%Y-%m-%d", time.localtime(last / 1000))  # n is the time in milliseconds
+    return [e for e in read_events(first_day) if e.get("n", 0) > last]
+
+
+def send_loop(broker):
+    while True:
+        event = to_send.get()
+        sent = None
+        while not sent or sent.rc:  # no connection: try again until it's back
+            time.sleep(0 if broker.is_connected() else 0.5)
+            sent = broker.publish(TOPIC, json.dumps(event), qos=1) if broker.is_connected() else None
+        while not sent.is_published():  # until the broker says it has it
+            time.sleep(0.005)
+        try:
+            queue_frames.add(SENT, str(event["n"]).encode())
+        except queue.Full:  # then this one is sent again after a restart
+            pass
 
 
 def start():
-    if LOGIN.exists():
-        threading.Thread(target=send_loop, daemon=True).start()
-    else:
-        print("[events] no login for the broker, so events stay on the Pi", flush=True)
+    """Before the first event."""
+    if not LOGIN.exists():
+        return print("[events] no login for the broker, so events stay on the Pi", flush=True)
+    login = json.loads(LOGIN.read_text())
+    for event in not_sent_yet():
+        to_send.put(event)
+    broker = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sends {TOPIC}")
+    broker.username_pw_set(login["user"], login["password"])
+    broker.reconnect_delay_set(1, 10)  # seconds
+    broker.connect_async(login["host"], login["port"], keepalive=20)
+    broker.loop_start()  # connects, and connects again when the server was away
+    threading.Thread(target=send_loop, args=[broker], daemon=True).start()
