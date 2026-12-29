@@ -1,0 +1,379 @@
+{
+ "uid": "cat-events",
+ "title": "Belly and Miso",
+ "tags": [
+  "cats"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 41,
+ "refresh": "30s",
+ "time": {
+  "from": "now/d",
+  "to": "now"
+ },
+ "editable": true,
+ "graphTooltip": 0,
+ "templating": {
+  "list": [
+   {
+    "name": "source",
+    "type": "datasource",
+    "query": "prometheus",
+    "hide": 2,
+    "refresh": 1,
+    "current": {}
+   }
+  ]
+ },
+ "annotations": {
+  "list": []
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "state-timeline",
+   "title": "When was each cat there, and what was it doing?",
+   "description": "Empty = the camera was off, so we don't know.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${source}"
+     },
+     "expr": "cat_doing",
+     "legendFormat": "{{cat}}",
+     "instant": false,
+     "range": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Away",
+         "color": "#383838",
+         "index": 0
+        },
+        "1": {
+         "text": "Moving",
+         "color": "#e76624",
+         "index": 1
+        },
+        "2": {
+         "text": "Sitting",
+         "color": "#338ced",
+         "index": 2
+        },
+        "3": {
+         "text": "Lying down",
+         "color": "#00a888",
+         "index": 3
+        }
+       }
+      }
+     ],
+     "color": {
+      "mode": "fixed"
+     },
+     "custom": {
+      "fillOpacity": 90,
+      "lineWidth": 0,
+      "insertNulls": false,
+      "spanNulls": false
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "auto",
+    "mergeValues": true,
+    "rowHeight": 0.8,
+    "alignValue": "left",
+    "legend": {
+     "showLegend": true,
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "When was each cat last seen?",
+   "description": "Only when the camera knew which cat it was.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${source}"
+     },
+     "expr": "cat_last_seen_seconds_ago",
+     "legendFormat": "{{cat}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "auto",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Is the camera on?",
+   "description": "It says every 5 minutes that it's still on.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${source}"
+     },
+     "expr": "cat_camera_last_sign_seconds_ago",
+     "legendFormat": "Last sign",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#0aac23",
+        "value": null
+       },
+       {
+        "color": "#dc3c3d",
+        "value": 900
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "auto",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Is a cat there that we can't name?",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 8,
+    "w": 6,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${source}"
+     },
+     "expr": "cat_here_without_name",
+     "legendFormat": "Cats without a name",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "auto",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "How often did each cat sit today?",
+   "description": "Sits of 2 seconds or longer.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${source}"
+     },
+     "expr": "cat_sits_today",
+     "legendFormat": "{{cat}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "auto",
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "How many portions would each cat have had today?",
+   "description": "Pretend food. There is no motor yet.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 13,
+    "w": 12,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${source}"
+     },
+     "expr": "cat_pretend_food_today",
+     "legendFormat": "{{cat}}",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    },
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "orientation": "auto",
+    "justifyMode": "center"
+   }
+  }
+ ]
+}

@@ -5,6 +5,7 @@ import time
 from server.events import save_events
 
 DOING = {"away": 0, "moving": 1, "sitting": 2, "lying down": 3}
+CAMERA_ON = 10 * 60  # seconds. No sign for this long = we don't know what the cats are doing, so the chart shows nothing
 
 
 def read_events():
@@ -21,9 +22,9 @@ def read_events():
     finally:
         db.close()
     now = time.time()
-    out = [f"cat_camera_last_sign_seconds_ago {now - last_sign:.0f}", f"cat_here_without_name {no_name}"]
-    for who, c in cats.items():
-        out += [f'cat_here{{cat="{who}"}} {c["here"]:d}', f'cat_doing{{cat="{who}"}} {DOING[c["doing"]]}',
-                f'cat_last_seen_seconds_ago{{cat="{who}"}} {now - c["seen"]:.0f}']
+    out = [f"cat_camera_last_sign_seconds_ago {now - last_sign:.0f}"]
+    out += [f'cat_last_seen_seconds_ago{{cat="{who}"}} {now - c["seen"]:.0f}' for who, c in cats.items()]
+    if now - last_sign < CAMERA_ON:
+        out += [f"cat_here_without_name {no_name}"] + [f'cat_doing{{cat="{who}"}} {DOING[c["doing"]]}' for who, c in cats.items()]
     out += [f'cat_sits_today{{cat="{who}"}} {n}' for who, n in sits]
     return out + [f'cat_pretend_food_today{{cat="{who}"}} {n}' for who, n in food]
