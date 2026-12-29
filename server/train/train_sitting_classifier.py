@@ -4,7 +4,7 @@ It learns from every day except 28 December, the test day of validate/validate_s
 they could be the same pose. Crouching cats (your label) are not in the training: there are too few.
 Versions 1 and 2 were tested in 5 random parts: code/train_pose_v2.py
 
-    ~/venv/bin/python -m server.train.train_sitting_classifier     # writes cat_data/sit/runs/pose_v3/. Set VERSION first
+    ~/venv/bin/python -m server.train.train_sitting_classifier     # writes cat_data/sit/runs/pose_v4/. Set VERSION first
     Cats on /lying?doubt (doubt.json) are left out: they are being checked again.
 """
 import collections
@@ -21,7 +21,7 @@ from server.data_curation.label_sitting import label_queue as cf
 torch.set_num_threads(2)
 EPOCHS, NEAR = 30, 1800  # seconds
 KINDS = {"yes": "sitting", "lying": "lying_down", "moving": "moving"}
-VERSION = 3
+VERSION = 4
 OUT = cf.SIT / f"runs/pose_v{VERSION}"
 
 
