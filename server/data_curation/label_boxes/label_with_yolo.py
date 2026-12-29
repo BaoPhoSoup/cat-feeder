@@ -1,8 +1,8 @@
 """Label the photos automatically, and only ask you about the ones it can't work out.
 
-    uv run auto_label.py                # every in-focus photo, one per 20 seconds
-    uv run auto_label.py 2026-12-26     # one day
-    uv run auto_label.py --every 60     # fewer photos
+    python -m server.data_curation.label_boxes.label_with_yolo                # every in-focus photo, one per 20 seconds
+    python -m server.data_curation.label_boxes.label_with_yolo 2026-12-26     # one day
+    python -m server.data_curation.label_boxes.label_with_yolo --every 60     # fewer photos
 
 1. Two models scan each photo: the standard YOLO, slowly and in pieces, and our own model (OURS). On 185 photos neither
    had seen before, ours found 38 cats the slow scan missed, and the slow scan found 11 that ours missed.
@@ -17,14 +17,14 @@
    Lights off (DARK)? Then the photo is left out: no question and no label.
    Around a moving cat there is a frame every second (a batch). A running cat is somewhere else a second later, so there
    its boxes don't have to overlap (JUMP). Frames where nothing moved since the last one used are left out (thin).
-4. What's left is asked on http://raspberrypi.local:8002 (same keys as box_cats.py). One answer is used for the
+4. What's left is asked on http://raspberrypi.local:8002 (same keys as label_by_hand.py). One answer is used for the
    whole track, so there are far fewer questions than photos.
 
 Boxes are just "cat" unless you name one (B or M): the name then goes to the whole track.
 
 Automatic labels go to cat_data/boxes/ marked "by": "auto". They're redone on every run; your own are never touched.
 Photos where nothing was seen are NOT labelled "no cat" by themselves, because YOLO may just have missed it.
-Safe to stop and run again: finished scans are kept in cat_data/auto/. Next: uv run make_box_dataset.py
+Safe to stop and run again: finished scans are kept in cat_data/auto/. Next: python -m server.train.prepare_training_photos
 """
 import argparse
 import functools
@@ -36,15 +36,15 @@ import time
 
 import cv2
 
-import box_cats as bc
-import pick_frames
-import label_grid
+from server import DETECTOR
+from server.data_curation.label_boxes import label_by_hand as bc
+from server.data_curation.label_boxes import label_by_hand_grid
 
 GAP = 60  # seconds: longer without a sighting = a new track
 HINT = 0.05  # weakest YOLO score that counts, and only where a cat was seen just before AND after
 SEEN = 0.25  # score that starts a track
 SURE = 0.7  # a track needs one sighting this good (and a second sighting), otherwise you get asked
-OURS = pick_frames.MODEL  # our own model, set in one place: pick_frames.py
+OURS = DETECTOR  # our own model
 SCANNED = (OURS.name, "yolo_cats_v4.pt", "yolo_cats_v2.pt", "yolo_cats_v1.pt")  # scans by these models are kept. Leave one out = its photos are scanned again
 OURS_SEEN = 0.4  # ours is surer of real cats, so it gets a higher cutoff (below it: a hint)
 OURS_HINT = 0.1
@@ -67,7 +67,7 @@ scans = {}  # photo -> {"boxes": [{"box", "conf", "who", "both"}], "hints": [box
 
 
 @functools.lru_cache(maxsize=None)  # asked millions of times per refresh
-def when(p):
+def time_of(p):
     return time.mktime(time.strptime(f"{p.parent.parent.name[:4]}{p.stem}", "%Y%m%d_%H%M%S"))
 
 
@@ -86,20 +86,20 @@ def size_of(b):
     return (b[2] - b[0]) * (b[3] - b[1])
 
 
-def yolo(img, x, y, size, imgsz, conf):
+def run_yolo(img, x, y, size, imgsz, conf):
     """Cats in the part of the photo that starts at x, y: [(score, box in the whole photo)]."""
     r = model(img[y:y + size[1], x:x + size[0]], classes=[15], imgsz=imgsz, conf=conf, verbose=False)[0].boxes
     return [(c, [int(a + x), int(b + y), int(d + x), int(e + y)])
             for c, (a, b, d, e) in zip(r.conf.tolist(), r.xyxy.tolist())]
 
 
-def zoom(img, box):
+def look_closer(img, box):
     """Look again with the box in the middle, so no tile edge cuts the cat in two. Best match or None."""
     h, w = img.shape[:2]
     side = min(max(640, int(1.6 * max(box[2] - box[0], box[3] - box[1]))), h, w)
     x = min(max((box[0] + box[2] - side) // 2, 0), w - side)
     y = min(max((box[1] + box[3] - side) // 2, 0), h - side)
-    hits = [(c, b) for c, b in yolo(img, x, y, (side, side), 640, HINT) if overlap(b, box) >= 0.3]
+    hits = [(c, b) for c, b in run_yolo(img, x, y, (side, side), 640, HINT) if overlap(b, box) >= 0.3]
     return max(hits, default=None)
 
 
@@ -107,7 +107,7 @@ def cache_file(p):
     return bc.DATA / "auto" / p.parent.parent.name / f"{p.stem}.json"
 
 
-def keep(p):
+def save_scan(p):
     f = cache_file(p)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
@@ -124,7 +124,7 @@ def whole_cats(s):
     return s
 
 
-def scan(p):
+def find_cats(p):
     """Step 1: every cat the two models can find in one photo."""
     global ours
     if cache_file(p).exists():
@@ -137,17 +137,17 @@ def scan(p):
         print(f"Can't read {p}, left out", flush=True)
         return
     h, w = img.shape[:2]
-    hits = yolo(img, 0, 0, (w, h), 1280, SEEN)
-    for x, y, _ in bc.tiles(img):
-        hits += yolo(img, int(x), int(y), (640, 640), 640, SEEN)
+    hits = run_yolo(img, 0, 0, (w, h), 1280, SEEN)
+    for x, y, _ in bc.cut_tiles(img):
+        hits += run_yolo(img, int(x), int(y), (640, 640), 640, SEEN)
     boxes = []
     for conf, box in sorted(hits, reverse=True):
-        if any(bc.same_cat(box, b["box"]) for b in boxes):
+        if any(bc.is_same_cat(box, b["box"]) for b in boxes):
             continue
-        again = zoom(img, box)
+        again = look_closer(img, box)
         if again:
             conf, box = max(conf, again[0]), again[1]
-        if any(bc.same_cat(box, b["box"]) for b in boxes):
+        if any(bc.is_same_cat(box, b["box"]) for b in boxes):
             continue
         boxes.append({"box": box, "conf": conf, "who": None})
     if ours is None:
@@ -157,7 +157,7 @@ def scan(p):
     for conf, box in found:
         if conf < OURS_SEEN:
             break
-        same = next((b for b in boxes if bc.same_cat(box, b["box"])), None)
+        same = next((b for b in boxes if bc.is_same_cat(box, b["box"])), None)
         if same is None:
             boxes.append({"box": box, "conf": conf, "who": None})
         elif overlap(box, same["box"]) >= 0.5:
@@ -165,19 +165,19 @@ def scan(p):
         elif size_of(box) > size_of(same["box"]):  # one of them only has part of the cat: use the whole one
             same.update(box=box, conf=max(conf, same["conf"]))
     scans[p] = whole_cats({"size": [w, h], "boxes": boxes, "hints": [b for _, b in found], "looks": {}, "ours": OURS.name})
-    keep(p)
+    save_scan(p)
 
 
-def dark(p):
+def is_dark(p):
     """Measured once per photo, then kept with its scan."""
     if "light" not in scans[p]:
         img = cv2.imread(str(p), cv2.IMREAD_REDUCED_GRAYSCALE_4)
         scans[p]["light"] = 255 if img is None else round(float(img.mean()), 1)
-        keep(p)
+        save_scan(p)
     return scans[p]["light"] < DARK
 
 
-def look(p, box, neighbour):
+def find_cat_again(p, box, neighbour):
     """Step 2: is the cat that was at `box` in the neighbour photo also in this one? Its box, or None."""
     hint = max(scans[p]["hints"], key=lambda b: overlap(b, box), default=None)
     if hint and overlap(hint, box) >= 0.5:
@@ -186,7 +186,7 @@ def look(p, box, neighbour):
     looks = scans[p]["looks"]
     if key not in looks:
         img, other = cv2.imread(str(p)), cv2.imread(str(neighbour))
-        hit = zoom(img, box)
+        hit = look_closer(img, box)
         if hit:
             looks[key] = hit[1]
         else:
@@ -194,18 +194,18 @@ def look(p, box, neighbour):
             a, b = (cv2.cvtColor(i[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY) for i in (img, other))
             alike = float(cv2.matchTemplate(a, b, cv2.TM_CCOEFF_NORMED)[0][0])
             looks[key] = box if alike >= SAME_PICTURE else None
-        keep(p)
+        save_scan(p)
     return looks[key]
 
 
-def around(p, box):
+def score_nearby(p, box):
     """Best score of a cat in the same spot in the photos a few seconds before and after this one (0 = not there)."""
     global ours
     key, looks = f"around{box}", scans[p]["looks"]
     if key not in looks:
         best = 0
         for s in [s for s in range(-AROUND, AROUND + 1) if s]:
-            name = time.strftime("%m%d_%H%M%S.jpg", time.localtime(when(p) + s))
+            name = time.strftime("%m%d_%H%M%S.jpg", time.localtime(time_of(p) + s))
             q = next((q for q in (p.parent.parent / d / name for d in ("cat", "no_cat")) if q.exists()), None)
             img = cv2.imread(str(q)) if q else None
             if img is None:
@@ -215,16 +215,16 @@ def around(p, box):
             r = ours(img, imgsz=640, conf=OURS_SEEN, verbose=False)[0].boxes
             best = max([best] + [c for c, b in zip(r.conf.tolist(), r.xyxy.tolist()) if overlap(b, box) >= 0.3])
         looks[key] = best
-        keep(p)
+        save_scan(p)
     return looks[key]
 
 
-def trusted(track):
+def is_trusted(track):
     """One good sighting and a second one, see 3 above."""
     best = max(i["conf"] for i in track)
     if best >= SURE and (len(track) > 1 or track[0].get("both")):
         return True
-    near = max(around(i["p"], i["box"]) for i in track)
+    near = max(score_nearby(i["p"], i["box"]) for i in track)
     return max(best, near) >= SURE and (len(track) > 1 or near > 0)
 
 
@@ -267,13 +267,13 @@ def just_answered(f):
     return f.exists() and json.loads(f.read_text()).get("by") != "auto"
 
 
-def thin(photos):
+def drop_twins(photos):
     """Leave out frames where nothing moved since the last one used: near-twins teach nothing and slow everything down.
     Kept: your own labels, one per 20 seconds, and every frame where a box moved, came or went."""
     out, last = [], None
     for p in photos:
         boxes = [b["box"] for b in scans[p]["boxes"]]
-        if last and when(p) - when(last[0]) < 20:
+        if last and time_of(p) - time_of(last[0]) < 20:
             same = len(boxes) == len(last[1]) and all(any(overlap(b, o) >= SAME_SPOT for o in last[1]) for b in boxes)
             if same:
                 if my_label(p):
@@ -288,7 +288,7 @@ def strong(i):
     return i["ok"] or i["conf"] >= SURE or bool(i.get("both"))
 
 
-def believable(track):
+def is_believable(track):
     """A weak box that was only linked by a jump could be anything, unless the cat was surely seen before AND after it.
     So weak ends are cut off again and become tracks of their own."""
     parts = [[track[0]]]
@@ -315,8 +315,8 @@ def find_tracks(photos, mine):
                 continue
             yours = [dict(box=[int(b["x1"] * w), int(b["y1"] * h), int(b["x2"] * w), int(b["y2"] * h)], conf=1,
                           who=None if b["who"] == "cat" else b["who"], p=p, ok=True) for b in mine[p]["boxes"]]
-            items = yours + [dict(i, ok=False) for i in items if not any(bc.same_cat(i["box"], y["box"]) for y in yours)]
-        near = [t for t in near if when(p) - when(t[-1]["p"]) <= GAP]
+            items = yours + [dict(i, ok=False) for i in items if not any(bc.is_same_cat(i["box"], y["box"]) for y in yours)]
+        near = [t for t in near if time_of(p) - time_of(t[-1]["p"]) <= GAP]
         pairs = sorted(((overlap(i["box"], t[-1]["box"]), n, k) for n, i in enumerate(items) for k, t in enumerate(near)),
                        reverse=True)
         used_i, used_t = set(), set()
@@ -326,22 +326,22 @@ def find_tracks(photos, mine):
                 used_i.add(n)
                 used_t.add(k)
         # A running cat: one box without a track and one track without a box, a second or two apart
-        lost = [k for k, t in enumerate(near) if k not in used_t and 0 < when(p) - when(t[-1]["p"]) <= JUMP and t[-1]["ok"] is not False]
+        lost = [k for k, t in enumerate(near) if k not in used_t and 0 < time_of(p) - time_of(t[-1]["p"]) <= JUMP and t[-1]["ok"] is not False]
         found = [n for n, i in enumerate(items) if n not in used_i and i["ok"] is not False]
         if len(lost) == len(found) == 1:
             k, n = lost[0], found[0]
             a, b = near[k][-1]["box"], items[n]["box"]
             far = max(abs(a[0] + a[2] - b[0] - b[2]), abs(a[1] + a[3] - b[1] - b[3])) / 2
-            if far <= REACH * w * (when(p) - when(near[k][-1]["p"])) and 1 / 4 < size_of(a) / max(size_of(b), 1) < 4:
+            if far <= REACH * w * (time_of(p) - time_of(near[k][-1]["p"])) and 1 / 4 < size_of(a) / max(size_of(b), 1) < 4:
                 near[k].append(dict(items[n], jump=True))
                 used_i.add(n)
         new = [[i] for n, i in enumerate(items) if n not in used_i]
         tracks += new
         near += new
-    return [part for t in tracks for part in believable(t)]
+    return [part for t in tracks for part in is_believable(t)]
 
 
-def things(tracks):
+def find_things(tracks):
     """Spots with only weak boxes that keep coming back for hours, like a helmet on the wall. One list of tracks each."""
     spots = []
     for t in tracks:
@@ -353,7 +353,7 @@ def things(tracks):
         else:
             spot.append(t)
     return [s for s in spots if sum(len(t) for t in s) >= THING_SEEN
-            and when(s[-1][-1]["p"]) - when(s[0][0]["p"]) >= THING_TIME]
+            and time_of(s[-1][-1]["p"]) - time_of(s[0][0]["p"]) >= THING_TIME]
 
 
 def track_name(track, item):
@@ -361,15 +361,15 @@ def track_name(track, item):
     here: on far-away cats it called Belly "Miso" at 97%."""
     yours = [i for i in track if i["ok"] and i["who"]]
     if yours:
-        return min(yours, key=lambda i: abs(when(i["p"]) - when(item["p"])))["who"]
+        return min(yours, key=lambda i: abs(time_of(i["p"]) - time_of(item["p"])))["who"]
     return bc.ONE_CAT.get(item["p"].parent.name)
 
 
-def work_out(photos):
+def work_out_labels(photos):
     """Steps 2 and 3. Returns {photo: boxes} for the automatic labels and {photo: (why, boxes)} for the questions."""
     read_labels()
     everything = [p for p in photos if p in scans]
-    photos = [p for p in everything if not dark(p)]
+    photos = [p for p in everything if not is_dark(p)]
     mine = {p: my_label(p) for p in photos}
     known = {p: [] for p in photos}  # boxes we trust
     ask = {}  # photo -> why
@@ -380,8 +380,8 @@ def work_out(photos):
     place = {p: n for n, p in enumerate(photos)}
     good = []  # tracks we trust
     same_question = set()  # tracks that are covered by one question about another track in the same spot
-    for spot in things(tracks):
-        spot = [t for t in spot if any(i["ok"] is False for i in t) or not trusted(t)]
+    for spot in find_things(tracks):
+        spot = [t for t in spot if any(i["ok"] is False for i in t) or not is_trusted(t)]
         if any(i["ok"] is False for t in spot for i in t):  # you said it's not a cat
             tracks = [t for t in tracks if not any(t is s for s in spot)]
             not_cats.append(spot[0][0]["box"])
@@ -391,10 +391,10 @@ def work_out(photos):
     for t in tracks:
         said = [i for i in t if i["ok"] is not None]
         if said:  # your nearest yes / no decides
-            t = [i for i in t if min(said, key=lambda s: abs(when(s["p"]) - when(i["p"])))["ok"]]
+            t = [i for i in t if min(said, key=lambda s: abs(time_of(s["p"]) - time_of(i["p"])))["ok"]]
             if not t:
                 continue
-        elif not trusted(t):
+        elif not is_trusted(t):
             best = max(t, key=lambda i: i["conf"])
             if id(t) not in same_question:
                 ask.setdefault(best["p"], "is this a cat?")
@@ -411,11 +411,11 @@ def work_out(photos):
             for p in photos[place[a["p"]] + 1:place[b["p"]]]:
                 if mine[p]:
                     continue
-                n = a if when(p) - when(a["p"]) <= when(b["p"]) - when(p) else b
-                box = look(p, n["box"], n["p"])
+                n = a if time_of(p) - time_of(a["p"]) <= time_of(b["p"]) - time_of(p) else b
+                box = find_cat_again(p, n["box"], n["p"])
                 entry = {"box": box or n["box"], "who": track_name(t, n) or "cat"}
                 if box:
-                    if not any(bc.same_cat(box, k["box"]) for k in known[p]):
+                    if not any(bc.is_same_cat(box, k["box"]) for k in known[p]):
                         known[p].append(entry)
                 else:
                     unsure.append(p)
@@ -431,31 +431,31 @@ def work_out(photos):
     # before isn't trusted until the cat is back or you've said it's gone.
     expect, asked, last_asked = 0, False, 0
     for p in everything:
-        if dark(p):
+        if is_dark(p):
             expect, asked = 0, False  # lights off: nobody can say where the cat went
         elif mine[p]:
-            last_asked = when(p)
+            last_asked = time_of(p)
             if not mine[p]["skip"]:
                 expect, asked = min(len(known[p]), CATS), False
         elif len(known[p]) >= expect:
             expect, asked = min(len(known[p]), CATS), False
         else:
             hold.add(p)
-            if not asked and when(p) - last_asked >= WHERE_EVERY:
+            if not asked and time_of(p) - last_asked >= WHERE_EVERY:
                 ask.setdefault(p, "a cat was here just before: where did it go?")
-                asked, last_asked = True, when(p)
+                asked, last_asked = True, time_of(p)
     for p in photos:
         if 0 < len(known[p]) < CATS and not mine[p]:
             seen = [k["box"] for k in known[p]] + not_cats
-            if any(all(overlap(h, b) < 0.3 and not bc.same_cat(h, b) for b in seen) for h in scans[p]["hints"]):
+            if any(all(overlap(h, b) < 0.3 and not bc.is_same_cat(h, b) for b in seen) for h in scans[p]["hints"]):
                 hold.add(p)  # maybe a second cat
     last = 0
     for p in photos:
         if mine[p] or known[p] or p in ask or p in hold:
-            last = when(p)
-        elif when(p) - last >= CHECK_EVERY:
+            last = time_of(p)
+        elif time_of(p) - last >= CHECK_EVERY:
             ask[p] = "nothing found: is that right?"
-            last = when(p)
+            last = time_of(p)
     ask = {p: why for p, why in ask.items() if not mine[p]}
     auto = {p: b for p, b in known.items() if b and not mine[p] and p not in ask and p not in hold}
     return auto, {p: (ask[p], known[p] + maybe[p]) for p in photos if p in ask}
@@ -467,19 +467,19 @@ def as_label(p, boxes):
              "who": b["who"]} for b in boxes]
 
 
-def settled(photos):
+def drop_newest(photos):
     """While the camera is running, leave out the newest photos. Everything older can be labelled right away."""
-    last = max(photos, key=when, default=None)
+    last = max(photos, key=time_of, default=None)
     if last is None or time.time() - last.stat().st_mtime > 300:  # camera off: nothing more to wait for
         return photos
-    return [p for p in photos if when(last) - when(p) >= SETTLE]
+    return [p for p in photos if time_of(last) - time_of(p) >= SETTLE]
 
 
-def update(photos):
+def update_labels(photos):
     """Write the automatic labels and refresh the questions. Can be called while the camera is running."""
-    photos = settled(photos)
+    photos = drop_newest(photos)
     read_labels()
-    auto, ask = work_out(thin([p for p in photos if p in scans]))
+    auto, ask = work_out_labels(drop_twins([p for p in photos if p in scans]))
     for p in photos:
         f, old = label_file(p), label_of(p)
         if p in auto:
@@ -504,15 +504,15 @@ def update(photos):
 
 
 @bc.app.after_request
-def answered(r):
+def use_answer(r):
     """Use each answer right away, so the next question is one it still needs."""
     if bc.request.path.startswith("/save/") and r.status_code == 200:
         with lock:
-            update(list(scans))
+            update_labels(list(scans))
     return r
 
 
-label_grid.setup(sys.modules[__name__])  # the 4x4 page
+label_by_hand_grid.add_grid_page(sys.modules[__name__])  # the 4x4 page
 
 
 if __name__ == "__main__":
@@ -523,14 +523,14 @@ if __name__ == "__main__":
     model, _ = bc.load_models()
     todo = bc.find_photos(args.day, args.every)
     if not todo:
-        raise SystemExit("No in-focus photos yet: run detect_test.py first.")
+        raise SystemExit("No in-focus photos yet: run collect_frames.py first.")
     started = time.time()
     new = sum(not cache_file(p).exists() for p in todo)
     print(f"{len(todo)} photos, {new} still to scan", flush=True)
     for n, p in enumerate(todo, 1):
-        scan(p)
+        find_cats(p)
         if n % 10 == 0 and new:
             print(f"  {n}/{len(todo)}, {(time.time() - started) / 60:.0f} min", flush=True)
-    update(list(scans))
+    update_labels(list(scans))
     print("Questions: open http://raspberrypi.local:8002 (Ctrl+C to stop)", flush=True)
     bc.app.run(host="0.0.0.0", port=8002, threaded=True)
