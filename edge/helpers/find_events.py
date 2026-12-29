@@ -1,7 +1,10 @@
-"""Turns what the models see into events: arrived, sat down, lay down, got up, left. No model in here, only rules.
+"""Turns what the models see into events: arrived, sat down, lay down, got up, left, and named. No model in here, only rules.
 
 One look can be wrong, so a cat has to keep doing something before it counts. A look that isn't sure changes nothing.
 Everything that wants to react to a cat (food, Grafana) reads these events and never asks the models.
+
+A visit is one cat from "arrived" until "left", also when it walks to another spot. "named" can come later than "sat down". It counts for the
+whole visit, until another "named" in that visit. After getting up the cat has to be named again, because it could be the other one now.
 """
 from helpers.check_moving_cat import overlap
 
@@ -23,7 +26,7 @@ class CatEvents:
         events = []
 
         def add(cat, what, since, sure=None):
-            events.append({"n": int(now * 1000) + len(events), "event": what, "time": since, "noticed": now, "cat": self.name(cat),
+            events.append({"event": what, "time": since, "noticed": now, "visit": cat["visit"], "cat": self.name(cat),
                            "sure": sure, "box": [int(v) for v in cat["box"]]})
         free = list(self.cats)
         for box, says, belly in seen:
@@ -31,10 +34,10 @@ class CatEvents:
             if cat and overlap(cat["box"], box) >= SAME_SPOT:
                 free.remove(cat)
             else:
-                cat = {"looks": 0, "first": now, "here": False, "doing": None, "maybe": None, "belly": []}
+                cat = {"visit": int(now * 1000) + len(self.cats), "looks": 0, "first": now, "here": False, "doing": None, "maybe": None, "belly": [], "named": None}
                 self.cats.append(cat)
             if now - cat.get("seen", now) > PAUSE:
-                cat.update(maybe=None, belly=[])
+                cat.update(maybe=None, belly=[], named=None)
             cat.update(box=box, seen=now, looks=cat["looks"] + 1)
             if belly is not None:
                 cat["belly"].append(belly)
@@ -52,15 +55,20 @@ class CatEvents:
                     cat["here"] = True
                     add(cat, "arrived", cat["first"])
                 elif now - before["seen"] > PAUSE:  # still gone, so it's the same cat: it walked here
-                    cat["here"] = True
+                    cat.update(here=True, visit=before["visit"])
                     self.cats.remove(before)
                     if before["doing"] in ("sitting", "lying_down"):
                         add(before, "got up", before["seen"])
+            if cat["here"] and self.name(cat) not in (None, cat["named"]):
+                cat["named"] = self.name(cat)
+                add(cat, "named", now)
             doing = cat["maybe"]
             if cat["here"] and doing and doing != cat["doing"] and cat["times"] >= LOOKS and cat["seen"] - cat["since"] >= HOLD:
                 if doing != "moving" or cat["doing"]:
                     add(cat, SAYS[doing], cat["since"], round(cat["total"] / cat["times"], 2))
                 cat["doing"] = doing
+                if doing == "moving":
+                    cat.update(belly=[], named=None)
             if now - cat["seen"] > (GONE if cat["here"] else PAUSE) and cat in self.cats:
                 self.cats.remove(cat)
                 if cat["here"]:

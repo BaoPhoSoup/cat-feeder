@@ -47,7 +47,7 @@ if __name__ == "__main__":
             cat = cf.cut_out_cat(img, [box[0] / w, box[1] / h, box[2] / w, box[3] / h], 224)
             says = {pose.names[k]: v for k, v in enumerate(pose(cat, imgsz=224, device="cpu", verbose=False)[0].probs.data.tolist())}
             belly = None
-            if max(says, key=says.get) == "sitting":  # the camera only asks for a name when a cat sits
+            if max(says, key=says.get) != "moving":  # the camera only asks for a name when a cat sits or lies down
                 with torch.no_grad():
                     belly = names.belly_score(who, dino(names.brighten(cat)[None].float())[0]).item()
             seen.append((box, says, belly))
