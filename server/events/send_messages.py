@@ -1,7 +1,7 @@
 """Sends a message to the owner's phone when something is wrong. run_data_curation.py keeps this running.
 
 Only two messages: the camera is off, or a cat hasn't been seen for a day. They go through the free app ntfy and its public server, so never put
-photos or addresses in them. The channel has a long random name. It's NTFY_TOPIC in broker.env (not in Git).
+photos or addresses in them. The channel has a long random name. It's NTFY_TOPIC in ~/broker.env.
 
     ~/venv/bin/python -m server.events.send_messages [test]     # test = send one test message now
 """

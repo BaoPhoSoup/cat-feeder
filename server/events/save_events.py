@@ -3,7 +3,7 @@
 The broker only counts an event as delivered after it's in the database. The same event can come twice, and then the second one is ignored.
 cats_now() reads the database: which cat is here, what is it doing, and when was it last seen? The charts and the phone messages use that.
 
-The login is in broker.env in the project folder (not in Git).
+The login is in ~/broker.env on the server, never in Git.
 
     ~/venv/bin/python -m server.events.save_events     # writes cat_data/events.db
 """
@@ -13,10 +13,8 @@ import sqlite3
 import time
 from pathlib import Path
 
-from server import REPO
-
 DB = Path(os.environ.get("CAT_DATA", "/data/cat_data")) / "events.db"
-LOGIN = Path(os.environ.get("BROKER_LOGIN", REPO / "broker.env"))
+LOGIN = Path(os.environ.get("BROKER_LOGIN", Path.home() / "broker.env"))
 TOPIC = os.environ.get("CAT_TOPIC", "cats/events")
 COLUMNS = ["n", "event", "time", "noticed", "visit", "cat", "sure", "why"]
 CATS = "Belly", "Miso"
