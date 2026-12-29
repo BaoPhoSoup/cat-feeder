@@ -37,8 +37,8 @@ Updated 29 December 2026, 11:05 AM.
 
 - **Why:** version 3 found 49 of 62 sitting cats on 28 December and said "sitting" for 12 of 358 cats that weren't. It mostly misses cats
   that are small, half hidden or cut off, often on the sofa.
-- **Changes:** more sitting and lying down cats from new days. There are plenty of photos (16,000 to 20,000 a day), but only about 110 to 120
-  different sitting and lying down poses a day. The label page now takes every new pose, not one photo every 5 minutes.
+- **Changes:** more sitting and lying down cats from new days. There are plenty of photos, but on 26 to 28 December there were only about 110 to
+  120 different sitting and lying down poses a day. The label page now takes every new pose, not one photo every 5 minutes.
 - **Who labels a new cat:**
   1. The detector finds the cat.
   2. The sitting model and Qwen both say what it does. If they agree, that's the label. **Off until Qwen passes its test.**
@@ -63,8 +63,9 @@ The owner parked the first two on 29 December. Sitting comes first.
 
 - **Events:** moments instead of single photos, like "Miso sat down at 6:02 PM". The full plan is in Git, in commit `2f3e188`.
 - **Test scores in Grafana,** with the label version next to each training.
-- **Disk space:** the server has 143 GB free and gets 10 to 13 GB of photos a day, so it's full in about 11 to 14 days. Photos are never
-  deleted there, so it needs a bigger disk or smaller files before that.
+- **Disk space:** the server has 143 GB free. Until 28 December it got 11 to 13 GB of photos a day. Since 29 December the camera saves one
+  quiet photo every 20 seconds instead of every 5, and smaller files. The first 11 hours were 1.2 GB. With busy evenings that's probably 3 to
+  4 GB a day, so enough for about a month. Measure it again after a full day.
 - Food: only after a cat sat for 2 seconds.
 - A new name model on the camera. Version 1 named 154 of 163 sitting cats right on saved photos and needs about 0.4 seconds per cat on the Pi.
 - A test on a completely new day, with labels checked by a person.
