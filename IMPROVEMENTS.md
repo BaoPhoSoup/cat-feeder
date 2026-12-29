@@ -51,7 +51,7 @@ Updated 29 December 2026, 3:04 PM.
   Worth using = more sitting cats found, and not more than 12 wrong.
 - **Claude's labels, checked on 118 cats of the owner:** lying down 16 of 18 right, moving 5 of 5, sitting 25 of 32. Sitting is only used when Qwen
   says sitting too: 21 of 24. That rule was chosen after seeing the numbers. From 422 new cats: 16 sitting, 17 lying down, 85 moving, 304 set aside.
-- **Learned from:** 241 sitting, 137 lying down and 791 moving cats. Version 3 had none from 29 December.
+- **Learned from:** 241 sitting, 137 lying down and 791 moving cats. 700 of them are from 29 December.
 - **Result,** 393 of 420 right, version 3 had 375:
 
   | Question | Version 3 | Version 4 | Goal | Met? |
