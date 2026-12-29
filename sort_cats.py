@@ -1,4 +1,6 @@
-"""Sort the cat_both / cat crops by hand in your browser, one key per crop.
+"""Sort crops by hand in your browser, one key per crop:
+first the ones presort.py guessed (check_belly, check_miso, check_unsure), then any cat_both / cat
+crops nobody has guessed yet.
 
     uv run sort_cats.py              # every day that still has unsorted crops
     uv run sort_cats.py 2026-12-20   # one day
@@ -6,9 +8,10 @@
 Then open http://raspberrypi.local:8001 and press:
     B = Belly    M = Miso    J = junk (not a cat, blurry)    Enter = take the model's guess
     U = undo the last one    S = skip for now
-Crops go to crops/<day>/cat_belly, cat_miso or junk as hard links (no extra disk space),
-and stay in cat_both / cat so crop_cats.py won't cut them again (same as presort.py).
-A crop already in cat_belly, cat_miso, junk or a check_ folder is skipped, so it's safe to stop and run again.
+Crops go to crops/<day>/cat_belly, cat_miso or junk. A check_ crop is moved out of its check_ folder;
+a cat_both / cat crop is hard-linked (no extra disk space) and stays put so crop_cats.py won't cut it again.
+A crop already in cat_belly, cat_miso or junk is skipped, so it's safe to stop and run again.
+No need for presort.py --done afterwards (it only moves what's left in check_belly / check_miso).
 Stop with Ctrl+C. Next: uv run make_dataset.py, then uv run train_cats.py
 """
 import os
@@ -19,15 +22,18 @@ from flask import Flask, jsonify, send_file
 
 DATA = Path.home() / "Pictures" / "cat_data"
 WHO = Path(__file__).parent / "runs/classify/runs/belly_vs_miso/weights/best.pt"  # from train_cats.py
+CHECK = ["check_belly", "check_miso", "check_unsure"]  # presort.py's guesses: sorted first
 UNSORTED = ["cat_both", "cat"]
-DONE_IN = ["cat_belly", "cat_miso", "junk", "check_belly", "check_miso", "check_unsure"]
+DONE_IN = ["cat_belly", "cat_miso", "junk"]
 KEYS = {"b": "cat_belly", "m": "cat_miso", "j": "junk"}
 
 days = [DATA / "crops" / sys.argv[1]] if len(sys.argv) > 1 else sorted((DATA / "crops").iterdir())
 todo = []
 for day in days:
     done = {f.name for d in DONE_IN for f in (day / d).glob("*.jpg")}
-    todo += [f for u in UNSORTED for f in sorted((day / u).glob("*.jpg")) if f.name not in done]
+    for folder in CHECK + UNSORTED:
+        todo += [f for f in sorted((day / folder).glob("*.jpg")) if f.name not in done]
+        done |= {f.name for f in (day / folder).glob("*.jpg")}  # a guessed crop is also still in cat_both / cat
 print(f"{len(todo)} crops to sort")
 
 who = None
@@ -36,7 +42,7 @@ if WHO.exists():
     who = YOLO(str(WHO))
 
 pos = 0
-history = []  # links made, newest last, for undo
+history = []  # (where the crop went, where it came from if moved), newest last, for undo
 app = Flask(__name__)
 
 
@@ -58,7 +64,7 @@ def next_crop():
         return jsonify(done=True, sorted=len(history), total=len(todo))
     f = todo[pos]
     name, conf = guess(f)
-    return jsonify(done=False, n=pos + 1, total=len(todo), file=f"{f.parent.parent.name}/{f.name}",
+    return jsonify(done=False, n=pos + 1, total=len(todo), file=f"{f.parent.parent.name}/{f.parent.name}/{f.name}",
                    guess=name, conf=conf)
 
 
@@ -74,9 +80,13 @@ def put(folder):
         f = todo[pos]
         out = f.parent.parent / folder
         out.mkdir(exist_ok=True)
-        if not (out / f.name).exists():
+        moved = None
+        if f.parent.name in CHECK:
+            f.rename(out / f.name)  # take it out of check_: it's been looked at
+            moved = f
+        elif not (out / f.name).exists():
             os.link(f, out / f.name)
-        history.append(out / f.name)
+        history.append((out / f.name, moved))
         pos += 1
     return "ok"
 
@@ -85,7 +95,7 @@ def put(folder):
 def skip():
     global pos
     if pos < len(todo):
-        history.append(None)
+        history.append((None, None))
         pos += 1
     return "ok"
 
@@ -94,9 +104,11 @@ def skip():
 def undo():
     global pos
     if history:
-        link = history.pop()
-        if link is not None:
-            link.unlink(missing_ok=True)
+        went, moved = history.pop()
+        if moved is not None:
+            went.rename(moved)  # back into its check_ folder
+        elif went is not None:
+            went.unlink(missing_ok=True)
         pos -= 1
     return "ok"
 
