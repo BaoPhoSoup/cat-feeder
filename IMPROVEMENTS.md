@@ -34,7 +34,7 @@ Updated 29 December 2026, 7:15 PM.
   | Does the camera stay fast? | 30 frames a second, no look over 1 second | 30, and the slowest of 935 looks took 0.58 seconds | Yes |
   | How many visits longer than 1 minute get a name? | Measure first | 10 of 14 live. A few of those weren't cats, so set the goal after `camera-move` | - |
   | Does the pretend feeder break its own rules? | Never | Never. But see below | Yes |
-  | Do both phone messages arrive? | Once each | ntfy has both. The owner saw the first test message, and still has to say if these two arrived | Not known yet |
+  | Do both phone messages arrive? | Once each | Both arrived on the owner's phone | Yes |
 
 - **The test:** the recording of 28 December, played 21 times through everything, on another topic and database. The line to the server was cut for
   10 minutes: 288 events waited, and all were there 2.3 seconds after it came back. A restart while events were waiting lost none.
